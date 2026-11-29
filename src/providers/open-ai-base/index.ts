@@ -12,7 +12,7 @@ import {
 } from '../openai/chatComplete';
 import { OpenAICompleteResponse } from '../openai/complete';
 import { OpenAIErrorResponseTransform } from '../openai/utils';
-import { ErrorResponse, ProviderConfig } from '../types';
+import { ErrorResponse, ParameterConfig, ProviderConfig } from '../types';
 import { OpenAICreateModelResponseConfig } from './createModelResponse';
 
 type CustomTransformer<T, U> = (
@@ -40,6 +40,16 @@ const excludeObjectKeys = (keyList: string[], object: Record<string, any>) => {
   }
 };
 
+const cloneProviderConfig = (config: ProviderConfig): ProviderConfig => {
+  const cloned: ProviderConfig = {};
+  for (const [key, value] of Object.entries(config)) {
+    cloned[key] = Array.isArray(value)
+      ? value.map((item) => ({ ...item }))
+      : { ...value };
+  }
+  return cloned;
+};
+
 /**
  *
  * @param exclude List of string that we should exclude from open-ai default paramters
@@ -53,7 +63,7 @@ export const chatCompleteParams = (
   extra?: ProviderConfig
 ): ProviderConfig => {
   const baseParams: ProviderConfig = {
-    ...OpenAIChatCompleteConfig,
+    ...cloneProviderConfig(OpenAIChatCompleteConfig),
     messages: {
       param: 'messages',
       default: '',
@@ -68,8 +78,16 @@ export const chatCompleteParams = (
   };
 
   Object.keys(defaultValues ?? {}).forEach((key) => {
-    if (Object.hasOwn(baseParams, key) && !Array.isArray(baseParams[key])) {
-      baseParams[key].default = defaultValues?.[key];
+    const paramConfig = baseParams[key];
+    if (
+      Object.hasOwn(baseParams, key) &&
+      paramConfig &&
+      !Array.isArray(paramConfig)
+    ) {
+      baseParams[key] = {
+        ...(paramConfig as ParameterConfig),
+        default: defaultValues?.[key],
+      };
     }
   });
 
@@ -242,9 +260,9 @@ export const createModelResponseParams = (
   defaultValues: Record<string, string> = {},
   extra?: ProviderConfig
 ): ProviderConfig => {
-  const baseParams: ProviderConfig = {
-    ...OpenAICreateModelResponseConfig,
-  };
+  const baseParams: ProviderConfig = cloneProviderConfig(
+    OpenAICreateModelResponseConfig
+  );
 
   excludeObjectKeys(exclude, baseParams);
 
