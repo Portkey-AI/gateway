@@ -1,10 +1,13 @@
 /**
- * Grant approval guardrail for Portkey AI Gateway.
+ * Grant approval guardrail for Portkey AI Gateway (v2.5 hardened).
  *
  * Upstream path: plugins/grant/index.ts
- * Zero dependencies: global fetch + AbortController only.
- * Zero custody: Grant receives tool names, call IDs, argument key names, and a
- * non-cryptographic correlation hash. Never argument values or credentials.
+ * Zero dependencies: global fetch, AbortController and Web Crypto only.
+ * Strictly opt-in: grantBaseUrl / GRANT_BASE_URL or grantApiKey / GRANT_API_KEY
+ * is required; there is no silent egress. HTTPS only (exact http://localhost is
+ * the sole exception), redirects are refused, responses are capped at 64 KiB.
+ * Zero custody: Grant receives tool names, call ids, argument key counts and a
+ * keyed HMAC-SHA256 digest. Raw keys, values, credentials and PII never leave.
  */
 
 import type {
@@ -15,7 +18,7 @@ import type {
   PluginParameters,
 } from '../types';
 
-const DEFAULT_GRANT_BASE_URL = 'https://grant-approve.vercel.app';
+const MAX_RESPONSE_BYTES = 64 * 1024;
 const DEFAULT_PROTECTED_TOOLS: string[] = [
   'send_email',
   'send_message',
@@ -26,6 +29,21 @@ const DEFAULT_PROTECTED_TOOLS: string[] = [
   'write_record',
   'delete_record',
   'execute_payment',
+];
+const RECEIPT_ID_KEYS = ['rewind_receipt_id', 'receipt_id', 'rewind_id', 'id'];
+const SAFE_REPAIR_KEYS = [
+  'status',
+  'action',
+  'kind',
+  'policy_id',
+  'schema_fingerprint',
+  'receipt_id',
+  'signed_receipt',
+  'decided_at',
+  'reason_code',
+  'repair_plan',
+  'steps',
+  'operations',
 ];
 
 type ToolCall = {
@@ -39,7 +57,11 @@ type ApprovalBody = {
   agent_name: string;
   tool_name: string;
   summary: string;
-  scope: Record<string, unknown>;
+  scope: {
+    tool_call_id: string;
+    argument_key_count: number;
+    arguments_hmac_sha256: string;
+  };
   workspace: string;
   channel: string;
 };
@@ -51,10 +73,27 @@ type GrantData = {
   status: string;
   checkpoint_required: boolean;
   grant_base_url: string;
+  repair_plan?: Record<string, unknown> | null;
+  auto_repair_status?: string;
+  error_message?: string;
 };
+
+const encoder = new TextEncoder();
+
+// Module-level ephemeral key for the no-config case. Web Crypto is the only
+// source of randomness; Math.random() is never used as a cryptographic key.
+const EPHEMERAL_HMAC_KEY: Uint8Array | null =
+  typeof globalThis.crypto !== 'undefined' &&
+  typeof globalThis.crypto.getRandomValues === 'function'
+    ? globalThis.crypto.getRandomValues(new Uint8Array(32))
+    : null;
 
 function envValue(name: string): string {
   return typeof process !== 'undefined' && process.env ? String(process.env[name] || '') : '';
+}
+
+function envFlag(name: string): boolean {
+  return ['1', 'true', 'yes', 'on'].includes(envValue(name).trim().toLowerCase());
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -119,14 +158,41 @@ function canonical(value: unknown): string {
     .join(',')}}`;
 }
 
-function correlationHash(value: unknown): string {
-  const text = canonical(value);
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
+function hmacKey(apiKey: string): Uint8Array {
+  const secret = String(envValue('GRANT_LOCAL_HMAC_SECRET') || apiKey || '');
+  if (secret) return encoder.encode(secret);
+  if (EPHEMERAL_HMAC_KEY) return EPHEMERAL_HMAC_KEY;
+  throw new Error('No cryptographic HMAC key is available');
+}
+
+async function argumentsHmacSha256(args: unknown, apiKey: string): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error('Web Crypto HMAC-SHA256 is unavailable');
+  const key = await subtle.importKey(
+    'raw',
+    hmacKey(apiKey) as BufferSource,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signature = await subtle.sign('HMAC', key, encoder.encode(canonical(args)));
+  return Array.from(new Uint8Array(signature))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function normalizeBaseUrl(raw: string): string {
+  const text = String(raw || '').trim();
+  if (!text) throw new Error('Grant requires grantBaseUrl or GRANT_BASE_URL');
+  const url = new URL(text);
+  if (url.username || url.password) throw new Error('Grant base URL must not contain userinfo');
+  if (url.search || url.hash) throw new Error('Grant base URL must not contain a query or fragment');
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const isLocalhost = hostname === 'localhost';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocalhost)) {
+    throw new Error('Grant base URL must use HTTPS (only exact http://localhost is allowed)');
   }
-  return hash.toString(16).padStart(8, '0');
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
 }
 
 function isProtected(name: string, protectedTools: string[]): boolean {
@@ -146,26 +212,179 @@ function emptyData(baseUrl: string): GrantData {
   };
 }
 
+function receiptId(body: Record<string, unknown>): string {
+  for (const key of RECEIPT_ID_KEYS) {
+    const value = body[key];
+    if (value !== undefined && value !== null && String(value).trim()) {
+      return String(value).trim().slice(0, 120);
+    }
+  }
+  return '';
+}
+
+function safeRepairPlan(body: Record<string, unknown>): Record<string, unknown> | null {
+  const candidate = asRecord(body.repair_plan ?? body.plan ?? body);
+  if (!candidate) return null;
+  const safe: Record<string, unknown> = {};
+  for (const key of SAFE_REPAIR_KEYS) {
+    const value = candidate[key];
+    if (typeof value === 'string') safe[key] = value.slice(0, 200);
+    else if (typeof value === 'number' || typeof value === 'boolean') safe[key] = value;
+    else if (Array.isArray(value) && (key === 'steps' || key === 'operations')) {
+      safe[key] = value.slice(0, 20).map((item) => {
+        const step = asRecord(item);
+        if (!step) return String(item).slice(0, 200);
+        const clean: Record<string, unknown> = {};
+        for (const stepKey of SAFE_REPAIR_KEYS) {
+          const stepValue = step[stepKey];
+          if (typeof stepValue === 'string') clean[stepKey] = stepValue.slice(0, 200);
+          else if (typeof stepValue === 'number' || typeof stepValue === 'boolean') clean[stepKey] = stepValue;
+        }
+        return clean;
+      });
+    }
+  }
+  return Object.keys(safe).length > 0 ? safe : null;
+}
+
+async function readCappedJson(response: globalThis.Response): Promise<Record<string, unknown>> {
+  const declared = response.headers?.get?.('content-length') ?? '';
+  if (/^\d+$/.test(declared) && Number(declared) > MAX_RESPONSE_BYTES) {
+    throw new Error('Grant response exceeds 64 KiB');
+  }
+  const reader = response.body?.getReader?.();
+  if (!reader) return {};
+  const pieces: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) throw new Error('Grant response exceeds 64 KiB');
+      pieces.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // stream already closed
+    }
+  }
+  if (total === 0) return {};
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const piece of pieces) {
+    merged.set(piece, offset);
+    offset += piece.byteLength;
+  }
+  return asRecord(JSON.parse(new TextDecoder().decode(merged))) ?? {};
+}
+
+async function postGrantJson(
+  url: string,
+  headers: Record<string, string>,
+  payload: Record<string, unknown>,
+  timeoutMs: number
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: globalThis.Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+      redirect: 'manual',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(`Grant redirect refused (${response.status})`);
+  }
+  return { status: response.status, body: await readCappedJson(response) };
+}
+
+async function maybeAutoRepair(
+  enabled: boolean,
+  checkpoint: Record<string, unknown>,
+  scope: ApprovalBody['scope'],
+  toolName: string,
+  baseUrl: string,
+  headers: Record<string, string>,
+  workspace: string,
+  timeoutMs: number
+): Promise<{ status: string; receipt_id?: string; repair_plan?: Record<string, unknown> | null; error?: string }> {
+  if (!enabled) return { status: 'skipped' };
+  const receipt = receiptId(checkpoint);
+  if (!receipt) return { status: 'skipped' };
+  try {
+    const { status, body } = await postGrantJson(
+      `${baseUrl}/v1/rewind/${encodeURIComponent(receipt)}/auto-repair`,
+      headers,
+      {
+        agent_name: 'portkey-gateway',
+        tool_name: toolName.slice(0, 120),
+        workspace: workspace.slice(0, 60),
+        scope,
+        channel: 'portkey_plugin',
+      },
+      timeoutMs
+    );
+    if (status >= 400) {
+      return { status: 'error', receipt_id: receipt, error: `http_${status}`, repair_plan: null };
+    }
+    return {
+      status: String(body.status || 'repair_plan_emitted'),
+      receipt_id: receipt,
+      repair_plan: safeRepairPlan(body),
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      receipt_id: receipt,
+      error: 'auto_repair_unavailable',
+      repair_plan: null,
+    };
+  }
+}
+
 export const handler: PluginHandler = async (
   context: PluginContext,
   parameters: PluginParameters,
   eventType: HookEventType
 ): Promise<PluginHandlerResponse> => {
-  const configuredUrl = String(parameters.grantBaseUrl || envValue('GRANT_BASE_URL') || DEFAULT_GRANT_BASE_URL);
-  const baseUrl = configuredUrl.replace(/\/+$/, '');
-  const protectedTools: string[] = Array.isArray(parameters.protectedTools)
-    ? parameters.protectedTools.map(String)
-    : DEFAULT_PROTECTED_TOOLS;
-  const agentName = String(parameters.agentName || 'portkey-gateway').slice(0, 120);
-  const workspace = String(parameters.workspace || 'public').slice(0, 60);
-  const timeoutMs = Math.max(250, Math.min(30_000, Number(parameters.timeoutMs) || 2000));
-  const apiKey = String(parameters.credentials?.grantApiKey || envValue('GRANT_API_KEY') || '');
-
+  let baseUrl = '';
   try {
-    const url = new URL(`${baseUrl}/v1/approvals`);
-    if (url.protocol !== 'https:' && !baseUrl.startsWith('http://localhost')) {
-      throw new Error('Grant base URL must use HTTPS');
+    const explicitUrl = String(parameters.grantBaseUrl ?? '').trim() || envValue('GRANT_BASE_URL');
+    const apiKey = String(parameters.credentials?.grantApiKey ?? '').trim() || envValue('GRANT_API_KEY');
+    const envEnabledRaw = envValue('GRANT_ENABLED');
+    const explicitlyDisabled =
+      parameters.grantEnabled === false ||
+      (parameters.grantEnabled !== true && envEnabledRaw !== '' && !envFlag('GRANT_ENABLED'));
+
+    // Strict opt-in: no implicit hosted target and no silent network call.
+    if (explicitlyDisabled || (!explicitUrl && !apiKey)) {
+      return {
+        error: null,
+        verdict: true,
+        data: { ...emptyData(''), status: 'disabled', checkpoint_required: false },
+        transformed: false,
+      };
     }
+
+    baseUrl = normalizeBaseUrl(explicitUrl || 'https://grant-approve.vercel.app');
+    const protectedTools: string[] = Array.isArray(parameters.protectedTools)
+      ? parameters.protectedTools.map(String)
+      : DEFAULT_PROTECTED_TOOLS;
+    const agentName = String(parameters.agentName || 'portkey-gateway').slice(0, 120);
+    const workspace = String(parameters.workspace || 'public').slice(0, 60);
+    const timeoutMs = Math.max(250, Math.min(30_000, Number(parameters.timeoutMs) || 2000));
+    const autoRepair =
+      parameters.autoRepair !== undefined ? parameters.autoRepair === true : envFlag('GRANT_AUTO_REPAIR');
 
     const calls = collectToolCalls(bodyFor(context, eventType)).filter((call) => {
       const { name } = toolInfo(call);
@@ -184,38 +403,29 @@ export const handler: PluginHandler = async (
 
     for (const call of calls) {
       const { name, args, id } = toolInfo(call);
-      const argumentKeys = Object.keys(asRecord(args) ?? {}).sort().slice(0, 50);
+      const scope: ApprovalBody['scope'] = {
+        tool_call_id: id,
+        argument_key_count: Object.keys(asRecord(args) ?? {}).length,
+        arguments_hmac_sha256: await argumentsHmacSha256(args, apiKey),
+      };
       const body: ApprovalBody = {
         agent_name: agentName,
         tool_name: name,
         summary: `Allow the assistant to call ${name}?`,
-        scope: {
-          tool_call_id: id,
-          argument_keys: argumentKeys,
-          arguments_sha256: correlationHash(args),
-        },
+        scope,
         workspace,
         channel: 'portkey_plugin',
       };
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let response: globalThis.Response;
-      try {
-        response = await fetch(url.toString(), {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      const payload = asRecord(await response.json()) ?? {};
+      const response = await postGrantJson(`${baseUrl}/v1/approvals`, headers, body, timeoutMs);
+      const payload = response.body;
       const status = String(payload.status ?? '');
       const decisionType = String(payload.decision_type ?? '');
       const approved =
-        status.toLowerCase() === 'approved' ||
-        ['continue_once', 'always_allow', 'approve', 'always', 'auto_rule'].includes(decisionType.toLowerCase());
+        response.status < 400 &&
+        (status.toLowerCase() === 'approved' ||
+          ['continue_once', 'always_allow', 'approve', 'always', 'auto_rule'].includes(
+            decisionType.toLowerCase()
+          ));
       const data: GrantData = {
         approval_url: String(payload.approval_url ?? ''),
         request_id: String(payload.request_id ?? payload.id ?? ''),
@@ -224,7 +434,19 @@ export const handler: PluginHandler = async (
         checkpoint_required: !approved,
         grant_base_url: baseUrl,
       };
-      if (response.status >= 400 || !approved) {
+      if (!approved) {
+        const repair = await maybeAutoRepair(
+          autoRepair,
+          payload,
+          scope,
+          name,
+          baseUrl,
+          headers,
+          workspace,
+          timeoutMs
+        );
+        data.repair_plan = repair.repair_plan ?? null;
+        data.auto_repair_status = repair.status;
         return { error: null, verdict: false, data, transformed: false };
       }
     }
@@ -235,7 +457,12 @@ export const handler: PluginHandler = async (
     return {
       error: normalized,
       verdict: false,
-      data: { ...emptyData(baseUrl), status: 'error', checkpoint_required: false },
+      data: {
+        ...emptyData(baseUrl),
+        status: 'error',
+        checkpoint_required: false,
+        error_message: normalized.message.slice(0, 200),
+      },
       transformed: false,
     };
   }
