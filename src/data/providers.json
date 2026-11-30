@@ -59,6 +59,13 @@
       "base_url": "https://api.cohere.ai/v1"
     },
     {
+      "id": "coreweave",
+      "name": "CoreWeave",
+      "object": "provider",
+      "description": "CoreWeave Serverless Inference serves open models through an OpenAI-compatible API.",
+      "base_url": "https://api.inference.wandb.ai/v1"
+    },
+    {
       "id": "deepbricks",
       "name": "Deepbricks",
       "object": "provider",

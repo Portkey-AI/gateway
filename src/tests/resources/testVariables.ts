@@ -20,6 +20,10 @@ const testVariables: TestVariables = {
     apiKey: process.env.COHERE_API_KEY,
     chatCompletions: { model: 'command-r-plus' },
   },
+  coreweave: {
+    apiKey: process.env.COREWEAVE_INFERENCE_API_KEY,
+    chatCompletions: { model: 'meta-llama/Llama-3.1-8B-Instruct' },
+  },
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY,
     chatCompletions: {
