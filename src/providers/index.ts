@@ -5,6 +5,7 @@ import AnyscaleConfig from './anyscale';
 import AzureOpenAIConfig from './azure-openai';
 import BedrockConfig from './bedrock';
 import CohereConfig from './cohere';
+import CoreWeaveConfig from './coreweave';
 import DeepInfraConfig from './deepinfra';
 import NCompassConfig from './ncompass';
 import GoogleConfig from './google';
@@ -78,6 +79,7 @@ import OVHcloudConfig from './ovhcloud';
 const Providers: { [key: string]: ProviderConfigs } = {
   openai: OpenAIConfig,
   cohere: CohereConfig,
+  coreweave: CoreWeaveConfig,
   anthropic: AnthropicConfig,
   'azure-openai': AzureOpenAIConfig,
   huggingface: HuggingfaceConfig,

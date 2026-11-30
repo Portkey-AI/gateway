@@ -42,6 +42,7 @@ export const PRECONDITION_CHECK_FAILED_STATUS_CODE = 412;
 
 export const OPEN_AI: string = 'openai';
 export const COHERE: string = 'cohere';
+export const COREWEAVE: string = 'coreweave';
 export const AZURE_OPEN_AI: string = 'azure-openai';
 export const AZURE_AI_INFERENCE: string = 'azure-ai';
 export const ANTHROPIC: string = 'anthropic';
@@ -119,6 +120,7 @@ export const VALID_PROVIDERS = [
   ANYSCALE,
   AZURE_OPEN_AI,
   COHERE,
+  COREWEAVE,
   GOOGLE,
   GOOGLE_VERTEX_AI,
   MISTRAL_AI,

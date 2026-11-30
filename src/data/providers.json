@@ -59,6 +59,13 @@
       "base_url": "https://api.cohere.ai/v1"
     },
     {
+      "id": "coreweave",
+      "name": "CoreWeave",
+      "object": "provider",
+      "description": "CoreWeave runs open-weight models on GPU infrastructure it owns and operates. Its Serverless Inference service provides an OpenAI-compatible API for listing models and generating chat completions with optional streaming. Developers pay per token while CoreWeave handles model deployment and scaling.",
+      "base_url": "https://api.inference.wandb.ai/v1"
+    },
+    {
       "id": "deepbricks",
       "name": "Deepbricks",
       "object": "provider",
