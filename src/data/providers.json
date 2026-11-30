@@ -62,7 +62,7 @@
       "id": "coreweave",
       "name": "CoreWeave",
       "object": "provider",
-      "description": "CoreWeave Serverless Inference serves open models through an OpenAI-compatible API.",
+      "description": "CoreWeave runs open-weight models on GPU infrastructure it owns and operates. Its Serverless Inference service provides an OpenAI-compatible API for listing models and generating chat completions with optional streaming. Developers pay per token while CoreWeave handles model deployment and scaling.",
       "base_url": "https://api.inference.wandb.ai/v1"
     },
     {
