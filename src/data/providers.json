@@ -206,6 +206,13 @@
       "base_url": "https://api.cometapi.com/v1"
     },
     {
+      "id": "openrelay",
+      "name": "OpenRelay",
+      "object": "provider",
+      "description": "OpenRelay serves Kimi K3.1 Pro, DeepSeek V4.1 Flash, GLM-5.3-Flash, Gemma 4 31B, DeepSeek-OCR-2 and BGE-M3 through an OpenAI-compatible API, billed per token from a prepaid balance.",
+      "base_url": "https://inference.openrelay.inc/v1"
+    },
+    {
       "id": "openrouter",
       "name": "OpenRouter",
       "object": "provider",
