@@ -142,6 +142,12 @@ const testVariables: TestVariables = {
       model: 'Qwen/Qwen2.5-Coder-3B-Instruct',
     },
   },
+  openrelay: {
+    apiKey: process.env.OPENRELAY_API_KEY,
+    chatCompletions: {
+      model: 'openrelay/glm-5.3-flash',
+    },
+  },
 };
 
 export default testVariables;
