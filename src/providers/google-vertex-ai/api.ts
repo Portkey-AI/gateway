@@ -62,6 +62,12 @@ export const GoogleApiConfig: ProviderAPIConfig = {
       return 'https://aiplatform.googleapis.com';
     }
 
+    // Live API sessions on the data-residency multi-regions (EU / US) use their own hosts,
+    // e.g. aiplatform.eu.rep.googleapis.com. Kept to realtime so other requests are unchanged.
+    if (fn === 'realtime' && (vertexRegion === 'eu' || vertexRegion === 'us')) {
+      return `https://aiplatform.${vertexRegion}.rep.googleapis.com`;
+    }
+
     return `https://${vertexRegion}-aiplatform.googleapis.com`;
   },
   headers: async ({ c, providerOptions, gatewayRequestBody }) => {
@@ -90,7 +96,13 @@ export const GoogleApiConfig: ProviderAPIConfig = {
   }) => {
     const { vertexProjectId, vertexRegion, vertexServiceAccountJson } =
       providerOptions;
-    let mappedFn = fn;
+    // Gemini Live on Vertex AI: one WebSocket per session; the model (projects/…/locations/…/publishers/google/models/…) is named in
+    // the client's setup message; the Bearer token from the client is passed upstream by headers().
+    if (fn === 'realtime') {
+      return '/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent';
+    }
+
+    let mappedFn: endpointStrings = fn;
     const { model: inputModel, stream } = gatewayRequestBody;
     if (stream) {
       mappedFn = `stream-${fn}` as endpointStrings;

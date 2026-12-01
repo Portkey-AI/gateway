@@ -23,6 +23,10 @@ export const GoogleApiConfig: ProviderAPIConfig = {
       case 'embed': {
         return `/${routeVersion}/models/${model}:embedContent?key=${apiKey}`;
       }
+      case 'realtime': {
+        // Gemini Live API: one WebSocket per session; the model is named in the client's setup message.
+        return `/ws/google.ai.generativelanguage.${routeVersion}.GenerativeService.BidiGenerateContent?key=${apiKey}`;
+      }
       default:
         return '';
     }
