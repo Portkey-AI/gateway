@@ -6,6 +6,7 @@ import Providers from '../providers';
 import { Options } from '../types/requestBody';
 import { RealtimeLlmEventParser } from '../services/realtimeLlmEventParser';
 import { WSContext, WSEvents } from 'hono/ws';
+import { getURLForOutgoingConnection } from './websocketUtils';
 
 export async function realTimeHandlerNode(
   c: Context
@@ -18,19 +19,12 @@ export async function realTimeHandlerNode(
     const provider = camelCaseConfig?.provider ?? '';
     const apiConfig: ProviderAPIConfig = Providers[provider].api;
     const providerOptions = camelCaseConfig as Options;
-    const baseUrl = apiConfig.getBaseURL({
+    let url = getURLForOutgoingConnection(
+      apiConfig,
       providerOptions,
-      c,
-      gatewayRequestURL: c.req.url,
-    });
-    const endpoint = apiConfig.getEndpoint({
-      c,
-      providerOptions,
-      fn: 'realtime',
-      gatewayRequestBodyJSON: {},
-      gatewayRequestURL: c.req.url,
-    });
-    let url = `${baseUrl}${endpoint}`;
+      c.req.url,
+      c
+    );
     url = url.replace('https://', 'wss://');
     const headers = await apiConfig.headers({
       c,
