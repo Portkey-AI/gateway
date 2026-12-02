@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { createNodeWebSocket } from '@hono/node-ws';
 import { realTimeHandlerNode } from './handlers/realtimeHandlerNode';
 import { requestValidator } from './middlewares/requestValidator';
+import { realtimeQueryConfig } from './middlewares/realtimeQueryConfig';
 import conf from '../conf.json';
 import {
   adminAuthLoginHandler,
@@ -156,6 +157,7 @@ const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
 
 app.get(
   '/v1/realtime',
+  realtimeQueryConfig,
   requestValidator,
   upgradeWebSocket(realTimeHandlerNode)
 );

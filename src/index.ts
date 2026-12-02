@@ -28,6 +28,7 @@ import { createTranscriptionHandler } from './handlers/createTranscriptionHandle
 import { createTranslationHandler } from './handlers/createTranslationHandler';
 import { modelsHandler } from './handlers/modelsHandler';
 import { realTimeHandler } from './handlers/realtimeHandler';
+import { realtimeQueryConfig } from './middlewares/realtimeQueryConfig';
 import filesHandler from './handlers/filesHandler';
 import batchesHandler from './handlers/batchesHandler';
 import finetuneHandler from './handlers/finetuneHandler';
@@ -277,7 +278,7 @@ app.post('/v1/prompts/*', requestValidator, (c) => {
 
 // WebSocket route
 if (runtime === 'workerd') {
-  app.get('/v1/realtime', realTimeHandler);
+  app.get('/v1/realtime', realtimeQueryConfig, realTimeHandler);
 }
 
 /**

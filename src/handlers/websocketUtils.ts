@@ -81,6 +81,7 @@ export const getURLForOutgoingConnection = (
 ) => {
   const baseUrl = apiConfig.getBaseURL({
     providerOptions,
+    fn: 'realtime',
     c,
     gatewayRequestURL,
   });
