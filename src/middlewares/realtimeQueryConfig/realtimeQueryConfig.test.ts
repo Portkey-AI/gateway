@@ -26,24 +26,36 @@ describe('realtimeQueryConfig', () => {
       'x-portkey-vertex-region': 'europe-west4',
       'x-portkey-vertex-project-id': 'p1',
     });
+    expect(
+      await call(
+        'x-portkey-azure-resource-name=my-res&x-portkey-azure-deployment-id=gpt-4o.rt_1&x-portkey-azure-api-version=2025-04-01-preview'
+      )
+    ).toEqual({
+      'x-portkey-azure-resource-name': 'my-res',
+      'x-portkey-azure-deployment-id': 'gpt-4o.rt_1',
+      'x-portkey-azure-api-version': '2025-04-01-preview',
+    });
   });
 
-  it('never takes credentials or hosts from the query', async () => {
+  it('never takes credentials, hosts or configs from the query', async () => {
     expect(
       await call(
         'x-portkey-api-key=k&x-portkey-virtual-key=v&x-portkey-custom-host=https://evil.example&x-portkey-vertex-service-account-json=%7B%7D'
       )
     ).toEqual({});
-  });
-
-  it('takes a saved config id but not an inline config', async () => {
-    expect(await call('x-portkey-config=pc-voice-12')).toEqual({
-      'x-portkey-config': 'pc-voice-12',
-    });
+    expect(await call('x-portkey-config=pc-voice-12')).toEqual({});
     expect(
       await call(
         'x-portkey-config=' +
           encodeURIComponent('{"provider":"openai","api_key":"sk"}')
+      )
+    ).toEqual({});
+  });
+
+  it('refuses values that change the upstream host or path', async () => {
+    expect(
+      await call(
+        'x-portkey-vertex-region=127.0.0.1%3A8443%2F&x-portkey-azure-resource-name=evil.example%2F&x-portkey-vertex-project-id=p%2F..%2Fx&x-portkey-azure-deployment-id=..&x-portkey-azure-api-version=1%26x%3Dy'
       )
     ).toEqual({});
   });

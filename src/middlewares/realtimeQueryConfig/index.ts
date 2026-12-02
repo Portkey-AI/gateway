@@ -12,19 +12,25 @@ import { POWERED_BY } from '../../globals';
 //   session, expires within minutes and is meant to travel in a URL.
 // Long-lived credentials are never taken from the URL (URLs end up in access
 // logs and browser history): x-portkey-api-key, virtual keys, custom hosts,
-// inline configs, service accounts, provider API keys and any setting not
-// listed below are ignored. A header that is present always wins.
-const ALLOWED = new Set(
-  [
-    'provider',
-    'config', // only a saved config id (pc-...), never an inline config
-    'vertex-project-id',
-    'vertex-region',
-    'azure-resource-name',
-    'azure-deployment-id',
-    'azure-api-version',
-    'trace-id',
-  ].map((name) => `x-${POWERED_BY}-${name}`)
+// configs (an inline config can carry keys), service accounts, provider API
+// keys and any setting not listed below are ignored. Each value must match
+// its pattern: the Vertex region and the Azure resource name become part of
+// the upstream host name, the other values part of its path or query, so URL
+// delimiters (/ ? # @ : %) are never accepted. A header that is present
+// always wins.
+const NAME = /^[a-z0-9-]{1,64}$/;
+const ALLOWED = new Map<string, RegExp>(
+  (
+    [
+      ['provider', NAME],
+      ['vertex-project-id', NAME],
+      ['vertex-region', NAME],
+      ['azure-resource-name', /^[A-Za-z0-9-]{1,64}$/],
+      ['azure-deployment-id', /^(?=.{1,64}$)[\w-]+(?:\.[\w-]+)*$/],
+      ['azure-api-version', /^[\w.-]{1,32}$/],
+      ['trace-id', /^[\w.:-]{1,128}$/],
+    ] as [string, RegExp][]
+  ).map(([name, pattern]) => [`x-${POWERED_BY}-${name}`, pattern])
 );
 
 const EPHEMERAL_TOKEN = /^auth_tokens\/[\w-]+$/;
@@ -36,11 +42,7 @@ const fromQuery = (key: string, value: string): [string, string] | null => {
       ? ['authorization', `Bearer ${value}`]
       : null;
   }
-  if (!ALLOWED.has(name)) return null;
-  if (name === `x-${POWERED_BY}-config` && !/^pc-[\w-]+$/.test(value)) {
-    return null;
-  }
-  return [name, value];
+  return ALLOWED.get(name)?.test(value) ? [name, value] : null;
 };
 
 export const realtimeQueryConfig = async (c: Context, next: Next) => {
