@@ -25,6 +25,11 @@ export const GoogleApiConfig: ProviderAPIConfig = {
       }
       case 'realtime': {
         // Gemini Live API: one WebSocket per session; the model is named in the client's setup message.
+        // An ephemeral token (auth_tokens/…, minted server-side for one session, e.g. for a browser client)
+        // goes to the constrained endpoint, as the Live API expects it.
+        if (apiKey?.startsWith('auth_tokens/')) {
+          return `/ws/google.ai.generativelanguage.${routeVersion}.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(apiKey)}`;
+        }
         return `/ws/google.ai.generativelanguage.${routeVersion}.GenerativeService.BidiGenerateContent?key=${apiKey}`;
       }
       default:

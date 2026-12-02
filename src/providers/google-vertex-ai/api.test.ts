@@ -86,4 +86,19 @@ describe('google realtime (Gemini Live)', () => {
       '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=test-key'
     );
   });
+
+  it('sends an ephemeral token to the constrained Live API endpoint', () => {
+    const providerOptions = { apiKey: 'auth_tokens/abc-123' } as Options;
+    expect(
+      GoogleApiConfig.getEndpoint({
+        c,
+        providerOptions,
+        fn: 'realtime',
+        gatewayRequestBodyJSON: {},
+        gatewayRequestURL,
+      })
+    ).toBe(
+      '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens%2Fabc-123'
+    );
+  });
 });
