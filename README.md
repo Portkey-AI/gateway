@@ -106,6 +106,16 @@ client.chat.completions.create(
 )
 ```
 
+To route a provider's requests to a different endpoint than its default — for example a local agent daemon serving OpenAI-compatible Chat Completions on `127.0.0.1:8080` — send the `x-portkey-custom-host` header (or set `custom_host` in the [config](https://portkey.wiki/gh-61)):
+
+```python
+client = Portkey(
+    provider="openai",
+    Authorization="unused",  # placeholder is fine for endpoints that do not validate it
+    custom_host="http://127.0.0.1:8080/v1"
+)
+```
+
 
 
 <sup>Supported Libraries:
