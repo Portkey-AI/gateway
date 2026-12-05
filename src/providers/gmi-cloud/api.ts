@@ -5,17 +5,12 @@ const GmiCloudAPIConfig: ProviderAPIConfig = {
   headers: ({ providerOptions }) => {
     return { Authorization: `Bearer ${providerOptions.apiKey}` };
   },
-  getEndpoint: ({ fn, gatewayRequestURL }) => {
-    const basePath = gatewayRequestURL?.split('/v1')?.[1];
+  getEndpoint: ({ fn }) => {
     switch (fn) {
       case 'chatComplete':
         return '/chat/completions';
       case 'createModelResponse':
         return '/responses';
-      case 'getModelResponse':
-      case 'deleteModelResponse':
-      case 'listResponseInputItems':
-        return basePath || '';
       default:
         return '';
     }
