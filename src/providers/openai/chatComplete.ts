@@ -130,6 +130,12 @@ export const OpenAIChatCompleteConfig: ProviderConfig = {
   verbosity: {
     param: 'verbosity',
   },
+  structured_outputs: {
+    param: 'structured_outputs',
+  },
+  chat_template_kwargs: {
+    param: 'chat_template_kwargs',
+  },
 };
 
 export interface OpenAIChatCompleteResponse extends ChatCompletionResponse {
