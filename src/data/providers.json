@@ -213,6 +213,13 @@
       "base_url": "https://openrouter.ai/api"
     },
     {
+      "id": "outrcore",
+      "name": "OutrCore",
+      "object": "provider",
+      "description": "OutrCore Cloud provides fast, Strict Zero Data Retention (X-OutrCore-ZDR: strict) OpenAI-compatible inference for Qwen 3.8 27B (262K context), Ornith 1.5 35B-A3B, and Inkling 2 Mini with automatic prompt prefix caching.",
+      "base_url": "https://api.outrcore.com/v1"
+    },
+    {
       "id": "ovhcloud",
       "name": "OVHcloud AI Endpoints",
       "object": "provider",
