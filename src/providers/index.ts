@@ -66,6 +66,7 @@ import AI302Config from './302ai';
 import MeshyConfig from './meshy';
 import Tripo3DConfig from './tripo3d';
 import { NextBitConfig } from './nextbit';
+import CloudWiseConfig from './cloudwise';
 import CometAPIConfig from './cometapi';
 import ZAIConfig from './z-ai';
 import MatterAIConfig from './matterai';
@@ -137,6 +138,7 @@ const Providers: { [key: string]: ProviderConfigs } = {
   'featherless-ai': FeatherlessAIConfig,
   krutrim: KrutrimConfig,
   '302ai': AI302Config,
+  cloudwise: CloudWiseConfig,
   cometapi: CometAPIConfig,
   matterai: MatterAIConfig,
   meshy: MeshyConfig,
