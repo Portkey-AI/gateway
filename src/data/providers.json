@@ -150,6 +150,13 @@
       "base_url": ""
     },
     {
+      "id": "logits",
+      "name": "Logits",
+      "object": "provider",
+      "description": "Logits is an inference API provider with an OpenAI-compatible Chat Completions API. It serves DeepSeek V4.1 Flash, Kimi K3.1 Pro, and Logits' abliterated variants of both.",
+      "base_url": "https://api.logits.com/v1"
+    },
+    {
       "id": "mistral-ai",
       "name": "Mistral AI",
       "object": "provider",

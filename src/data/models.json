@@ -27,6 +27,38 @@
       "name": "Axon Code"
     },
     {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "object": "model",
+      "provider": {
+        "id": "logits"
+      },
+      "name": "DeepSeek V4.1 Flash"
+    },
+    {
+      "id": "logits/deepseek-v4.1-flash-abliterated",
+      "object": "model",
+      "provider": {
+        "id": "logits"
+      },
+      "name": "DeepSeek V4.1 Flash Abliterated"
+    },
+    {
+      "id": "moonshotai/kimi-k3.1-pro",
+      "object": "model",
+      "provider": {
+        "id": "logits"
+      },
+      "name": "Kimi K3.1 Pro"
+    },
+    {
+      "id": "logits/kimi-k3.1-pro-abliterated",
+      "object": "model",
+      "provider": {
+        "id": "logits"
+      },
+      "name": "Kimi K3.1 Pro Abliterated"
+    },
+    {
       "id": "meta-llama/llama-3.1-70b-instruct/fp-8",
       "object": "model",
       "provider": {
