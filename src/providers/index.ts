@@ -53,6 +53,7 @@ import XAIConfig from './x-ai';
 import QdrantConfig from './qdrant';
 import SagemakerConfig from './sagemaker';
 import NebiusConfig from './nebius';
+import NeuroRoutersConfig from './neurorouters';
 import RecraftAIConfig from './recraft-ai';
 import MilvusConfig from './milvus';
 import ReplicateConfig from './replicate';
@@ -126,6 +127,7 @@ const Providers: { [key: string]: ProviderConfigs } = {
   qdrant: QdrantConfig,
   sagemaker: SagemakerConfig,
   nebius: NebiusConfig,
+  neurorouters: NeuroRoutersConfig,
   'recraft-ai': RecraftAIConfig,
   milvus: MilvusConfig,
   replicate: ReplicateConfig,

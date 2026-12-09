@@ -90,6 +90,7 @@ export const X_AI: string = 'x-ai';
 export const CORTEX: string = 'cortex';
 export const SAGEMAKER: string = 'sagemaker';
 export const NEBIUS: string = 'nebius';
+export const NEUROROUTERS: string = 'neurorouters';
 export const RECRAFTAI: string = 'recraft-ai';
 export const MILVUS: string = 'milvus';
 export const REPLICATE: string = 'replicate';
@@ -165,6 +166,7 @@ export const VALID_PROVIDERS = [
   CORTEX,
   SAGEMAKER,
   NEBIUS,
+  NEUROROUTERS,
   RECRAFTAI,
   MILVUS,
   REPLICATE,
