@@ -89,16 +89,24 @@ const broadcastLog = async (log: any) => {
   // Run all sends in parallel
   await Promise.all(
     Array.from(logClients.entries()).map(async ([id, client]) => {
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
           client.sendLog(message),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Send timeout')), 1000)
-          ),
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(
+              () => reject(new Error('Send timeout')),
+              1000
+            );
+          }),
         ]);
       } catch (error: any) {
         console.error(`Failed to send log to client ${id}:`, error.message);
         deadClients.push(id);
+      } finally {
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId);
+        }
       }
     })
   );
