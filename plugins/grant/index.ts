@@ -66,6 +66,8 @@ type ApprovalBody = {
   channel: string;
 };
 
+type GrantOutcome = 'approved' | 'explicit_denial' | 'approval_timeout' | 'disabled' | 'skipped';
+
 type GrantData = {
   approval_url: string;
   request_id: string;
@@ -73,6 +75,11 @@ type GrantData = {
   status: string;
   checkpoint_required: boolean;
   grant_base_url: string;
+  outcome: GrantOutcome;
+  reason?: string;
+  approval_reference_hash: string | null;
+  session_id?: string | null;
+  approval_id?: string | null;
   repair_plan?: Record<string, unknown> | null;
   auto_repair_status?: string;
   error_message?: string;
@@ -201,7 +208,7 @@ function isProtected(name: string, protectedTools: string[]): boolean {
   return protectedTools.some((tool) => tool.trim().toLowerCase() === needle);
 }
 
-function emptyData(baseUrl: string): GrantData {
+function emptyData(baseUrl: string, outcome: GrantOutcome = 'skipped'): GrantData {
   return {
     approval_url: '',
     request_id: '',
@@ -209,6 +216,10 @@ function emptyData(baseUrl: string): GrantData {
     status: '',
     checkpoint_required: false,
     grant_base_url: baseUrl,
+    outcome,
+    approval_reference_hash: null,
+    session_id: null,
+    approval_id: null,
   };
 }
 
@@ -220,6 +231,81 @@ function receiptId(body: Record<string, unknown>): string {
     }
   }
   return '';
+}
+
+function safeString(value: unknown, max = 200): string | null {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  return text.slice(0, max);
+}
+
+function approvalReferenceHash(body: Record<string, unknown>): string | null {
+  return (
+    safeString(body.approval_reference_hash) ??
+    safeString(body.audit_hash) ??
+    safeString(body.audit_reference_hash) ??
+    safeString(body.reference_hash) ??
+    null
+  );
+}
+
+function classifyOutcome(
+  statusCode: number,
+  body: Record<string, unknown>
+): { outcome: 'approved' | 'explicit_denial' | 'approval_timeout'; reason: string } {
+  const status = String(body.status ?? '').trim().toLowerCase();
+  const decisionType = String(body.decision_type ?? body.decision ?? '').trim().toLowerCase();
+
+  const approved =
+    statusCode < 400 &&
+    (status === 'approved' ||
+      ['continue_once', 'always_allow', 'approve', 'always', 'auto_rule', 'allow'].includes(decisionType));
+  if (approved) {
+    return { outcome: 'approved', reason: 'human_approved' };
+  }
+
+  const denied =
+    ['denied', 'rejected', 'cancelled', 'canceled', 'declined', 'blocked', 'blocked_by_human'].includes(status) ||
+    ['reject', 'rejected', 'deny', 'denied', 'decline', 'declined', 'cancel', 'cancelled', 'canceled', 'block'].includes(
+      decisionType
+    );
+  if (denied) {
+    return { outcome: 'explicit_denial', reason: 'explicit_human_denial' };
+  }
+
+  // Pending, expired, unknown, indeterminate, 5xx, or any other non-approved state:
+  // fail closed and never auto-execute.
+  if (statusCode >= 500) {
+    return { outcome: 'approval_timeout', reason: `grant_http_${statusCode}` };
+  }
+  if (status === 'expired' || status === 'timeout' || status === 'timed_out') {
+    return { outcome: 'approval_timeout', reason: 'approval_timeout' };
+  }
+  if (
+    status === 'pending' ||
+    status === 'pending_approval' ||
+    status === 'pending_auth' ||
+    status === 'action_paused_pending_human_sign_in'
+  ) {
+    return { outcome: 'approval_timeout', reason: 'approval_pending' };
+  }
+  return { outcome: 'approval_timeout', reason: 'approval_indeterminate' };
+}
+
+function logOutcome(toolCall: string, outcome: GrantOutcome, approvalRefHash: string | null): void {
+  try {
+    console.info(
+      JSON.stringify({
+        plugin: 'grant',
+        tool_call: String(toolCall || '').slice(0, 120),
+        outcome,
+        approval_reference_hash: approvalRefHash ?? null,
+      })
+    );
+  } catch {
+    // Logging must never break the guardrail path.
+  }
 }
 
 function safeRepairPlan(body: Record<string, unknown>): Record<string, unknown> | null {
@@ -253,7 +339,15 @@ async function readCappedJson(response: globalThis.Response): Promise<Record<str
     throw new Error('Grant response exceeds 64 KiB');
   }
   const reader = response.body?.getReader?.();
-  if (!reader) return {};
+  if (!reader) {
+    // Fallback for runtimes without body streams.
+    const text = await response.text();
+    if (encoder.encode(text).byteLength > MAX_RESPONSE_BYTES) {
+      throw new Error('Grant response exceeds 64 KiB');
+    }
+    if (!text) return {};
+    return asRecord(JSON.parse(text)) ?? {};
+  }
   const pieces: Uint8Array[] = [];
   let total = 0;
   try {
@@ -342,7 +436,7 @@ async function maybeAutoRepair(
       receipt_id: receipt,
       repair_plan: safeRepairPlan(body),
     };
-  } catch (error) {
+  } catch {
     return {
       status: 'error',
       receipt_id: receipt,
@@ -371,7 +465,7 @@ export const handler: PluginHandler = async (
       return {
         error: null,
         verdict: true,
-        data: { ...emptyData(''), status: 'disabled', checkpoint_required: false },
+        data: { ...emptyData('', 'disabled'), status: 'disabled', checkpoint_required: false },
         transformed: false,
       };
     }
@@ -392,7 +486,7 @@ export const handler: PluginHandler = async (
     });
 
     if (calls.length === 0) {
-      return { error: null, verdict: true, data: emptyData(baseUrl), transformed: false };
+      return { error: null, verdict: true, data: emptyData(baseUrl, 'skipped'), transformed: false };
     }
 
     const headers: Record<string, string> = {
@@ -401,6 +495,7 @@ export const handler: PluginHandler = async (
     };
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
+    let lastApproved: GrantData | null = null;
     for (const call of calls) {
       const { name, args, id } = toolInfo(call);
       const scope: ApprovalBody['scope'] = {
@@ -416,25 +511,45 @@ export const handler: PluginHandler = async (
         workspace,
         channel: 'portkey_plugin',
       };
-      const response = await postGrantJson(`${baseUrl}/v1/approvals`, headers, body, timeoutMs);
+
+      let response: { status: number; body: Record<string, unknown> };
+      try {
+        response = await postGrantJson(`${baseUrl}/v1/approvals`, headers, body, timeoutMs);
+      } catch (err) {
+        // Network/abort/malformed response: fail closed as approval_timeout (indeterminate).
+        const message = err instanceof Error ? err.message.slice(0, 200) : 'grant_unavailable';
+        const data: GrantData = {
+          ...emptyData(baseUrl, 'approval_timeout'),
+          status: 'approval_timeout',
+          checkpoint_required: true,
+          outcome: 'approval_timeout',
+          reason: 'approval_timeout',
+          error_message: message,
+        };
+        logOutcome(name, 'approval_timeout', null);
+        return { error: null, verdict: false, data, transformed: false };
+      }
+
       const payload = response.body;
-      const status = String(payload.status ?? '');
-      const decisionType = String(payload.decision_type ?? '');
-      const approved =
-        response.status < 400 &&
-        (status.toLowerCase() === 'approved' ||
-          ['continue_once', 'always_allow', 'approve', 'always', 'auto_rule'].includes(
-            decisionType.toLowerCase()
-          ));
+      const decision = classifyOutcome(response.status, payload);
+      const refHash = approvalReferenceHash(payload);
       const data: GrantData = {
         approval_url: String(payload.approval_url ?? ''),
         request_id: String(payload.request_id ?? payload.id ?? ''),
         signed_receipt: String(payload.signed_receipt ?? ''),
-        status,
-        checkpoint_required: !approved,
+        status: String(payload.status ?? (decision.outcome === 'approved' ? 'approved' : decision.reason)),
+        checkpoint_required: decision.outcome !== 'approved',
         grant_base_url: baseUrl,
+        outcome: decision.outcome,
+        reason: decision.reason,
+        approval_reference_hash: refHash,
+        session_id: safeString(payload.session_id),
+        approval_id: safeString(payload.approval_id),
       };
-      if (!approved) {
+
+      logOutcome(name, decision.outcome, refHash);
+
+      if (decision.outcome !== 'approved') {
         const repair = await maybeAutoRepair(
           autoRepair,
           payload,
@@ -449,20 +564,32 @@ export const handler: PluginHandler = async (
         data.auto_repair_status = repair.status;
         return { error: null, verdict: false, data, transformed: false };
       }
+      lastApproved = data;
     }
 
-    return { error: null, verdict: true, data: emptyData(baseUrl), transformed: false };
+    const approvedData: GrantData = lastApproved ?? {
+      ...emptyData(baseUrl, 'approved'),
+      outcome: 'approved',
+      status: 'approved',
+      checkpoint_required: false,
+    };
+    return { error: null, verdict: true, data: approvedData, transformed: false };
   } catch (error) {
+    // Fail closed. No crash, no auto-execute.
     const normalized = error instanceof Error ? error : new Error(String(error));
+    const data: GrantData = {
+      ...emptyData(baseUrl, 'approval_timeout'),
+      status: 'error',
+      checkpoint_required: true,
+      outcome: 'approval_timeout',
+      reason: 'grant_error',
+      error_message: normalized.message.slice(0, 200),
+    };
+    logOutcome('', 'approval_timeout', null);
     return {
       error: normalized,
       verdict: false,
-      data: {
-        ...emptyData(baseUrl),
-        status: 'error',
-        checkpoint_required: false,
-        error_message: normalized.message.slice(0, 200),
-      },
+      data,
       transformed: false,
     };
   }
