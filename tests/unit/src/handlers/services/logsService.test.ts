@@ -398,6 +398,22 @@ describe('LogObjectBuilder', () => {
         })
       );
     });
+
+    it.each([false, 0, '', null])(
+      'keeps the transformed request value %p in the log snapshot',
+      (body) => {
+        const updatedContext = {
+          ...mockRequestContext,
+          transformedRequestBody: body,
+        } as RequestContext;
+
+        logObjectBuilder.updateRequestContext(updatedContext).log();
+
+        expect(mockLogsService.addRequestLog).toHaveBeenCalledWith(
+          expect.objectContaining({ requestParams: body })
+        );
+      }
+    );
   });
 
   describe('addResponse', () => {
