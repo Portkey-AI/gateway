@@ -261,7 +261,7 @@ export class LogObjectBuilder {
         headers: this.logData.transformedRequest.headers,
       };
     }
-    if (this.logData.requestParams) {
+    if (this.logData.requestParams !== undefined) {
       clonedLogData.requestParams = this.logData.requestParams;
     }
     if (this.logData.originalResponse) {
