@@ -146,6 +146,10 @@ interface OpenrouterStreamChunk {
   created: number;
   model: string;
   usage?: OpenrouterUsageDetails;
+  error?: {
+    code: number;
+    message: string;
+  };
   choices: {
     delta: {
       role?: string | null;
@@ -308,6 +312,7 @@ export const OpenrouterChatCompleteStreamChunkTransform: (
         },
       ],
       ...(parsedChunk.usage && { usage: parsedChunk.usage }),
+      ...(parsedChunk.error && { error: parsedChunk.error }),
     })}` + '\n\n'
   );
 };
