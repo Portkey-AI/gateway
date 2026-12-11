@@ -117,12 +117,14 @@ export const retryRequest = async (
               if (!retryAfterValue) {
                 throw errorObj;
               }
-              let retryAfter: number | undefined;
-              // if the header is `retry-after` convert it to milliseconds.
-              if (retryHeader === 'retry-after') {
-                retryAfter = Number.parseInt(retryAfterValue.trim()) * 1000;
+              const value = retryAfterValue.trim();
+              let retryAfter: number;
+              if (retryHeader !== 'retry-after') {
+                retryAfter = Number.parseInt(value);
+              } else if (/^\d+$/.test(value)) {
+                retryAfter = Number(value) * 1000;
               } else {
-                retryAfter = Number.parseInt(retryAfterValue.trim());
+                retryAfter = Math.max(0, Date.parse(value) - Date.now());
               }
 
               if (retryAfter && !Number.isNaN(retryAfter)) {
