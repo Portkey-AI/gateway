@@ -58,6 +58,9 @@ function concatenateUint8Arrays(a: Uint8Array, b: Uint8Array): Uint8Array {
   return result;
 }
 
+const AWS_EVENT_STREAM_TOTAL_LENGTH_BYTES = 4;
+const AWS_EVENT_STREAM_MIN_MESSAGE_LENGTH = 16;
+
 export async function* readAWSStream(
   reader: ReadableStreamDefaultReader,
   transformFunction: Function | undefined,
@@ -66,55 +69,35 @@ export async function* readAWSStream(
   gatewayRequest: Params
 ) {
   let buffer = new Uint8Array();
-  let expectedLength = 0;
   const streamState = {};
   while (true) {
     const { done, value } = await reader.read();
     if (done) {
-      if (buffer.length) {
-        expectedLength = readUInt32BE(buffer, 0);
-        while (buffer.length >= expectedLength && buffer.length !== 0) {
-          const data = buffer.subarray(0, expectedLength);
-          buffer = buffer.subarray(expectedLength);
-          expectedLength = readUInt32BE(buffer, 0);
-          const payload = getPayloadFromAWSChunk(data);
-          if (transformFunction) {
-            const transformedChunk = transformFunction(
-              payload,
-              fallbackChunkId,
-              streamState,
-              strictOpenAiCompliance,
-              gatewayRequest
-            );
-            if (Array.isArray(transformedChunk)) {
-              for (const item of transformedChunk) {
-                yield item;
-              }
-            } else {
-              yield transformedChunk;
-            }
-          } else {
-            yield data;
-          }
-        }
-      }
       break;
     }
 
-    if (expectedLength === 0) {
-      expectedLength = readUInt32BE(value, 0);
+    if (!value || value.length === 0) {
+      continue;
     }
 
     buffer = concatenateUint8Arrays(buffer, value);
 
-    while (buffer.length >= expectedLength && buffer.length !== 0) {
+    while (buffer.length >= AWS_EVENT_STREAM_TOTAL_LENGTH_BYTES) {
+      const expectedLength = readUInt32BE(buffer, 0);
+      if (expectedLength < AWS_EVENT_STREAM_MIN_MESSAGE_LENGTH) {
+        throw new Error(
+          `Invalid AWS event stream message length: ${expectedLength}`
+        );
+      }
+      if (buffer.length < expectedLength) {
+        break;
+      }
+
       const data = buffer.subarray(0, expectedLength);
       buffer = buffer.subarray(expectedLength);
 
-      expectedLength = readUInt32BE(buffer, 0);
-      const payload = getPayloadFromAWSChunk(data);
-
       if (transformFunction) {
+        const payload = getPayloadFromAWSChunk(data);
         const transformedChunk = transformFunction(
           payload,
           fallbackChunkId,
