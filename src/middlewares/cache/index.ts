@@ -92,7 +92,7 @@ export const memoryCache = () => {
       requestOptions &&
       Array.isArray(requestOptions) &&
       requestOptions.length > 0 &&
-      requestOptions[0].requestParams.stream === (false || undefined)
+      !requestOptions[0].requestParams.stream
     ) {
       requestOptions = requestOptions[0];
       if (requestOptions.cacheMode === 'simple') {
