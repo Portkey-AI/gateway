@@ -1,0 +1,54 @@
+{
+  "id": "mastyf",
+  "description": "Mastyf Foresight-L: judges the tool calls an LLM proposes before your agent runs them (allow, hold or block, with a short reason and a signed receipt).",
+  "credentials": {
+    "type": "object",
+    "properties": {
+      "apiKey": {
+        "type": "string",
+        "label": "API Key",
+        "description": "Your Foresight-L API key (fsk_...) from mastyf.ai",
+        "encrypted": true
+      },
+      "apiBase": {
+        "type": "string",
+        "label": "API Base URL",
+        "description": "Optional. Defaults to https://api.mastyf.ai"
+      }
+    },
+    "required": ["apiKey"]
+  },
+  "functions": [
+    {
+      "name": "Judge Tool Calls",
+      "id": "judgeToolCalls",
+      "supportedHooks": ["afterRequestHook"],
+      "type": "guardrail",
+      "description": [
+        {
+          "type": "subHeading",
+          "text": "Before your agent executes the tool calls in an LLM response, Foresight-L judges each one against the user's request, earlier tool results and the tool list. Fails the check when a call is blocked (or held, if you choose)."
+        }
+      ],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "holdAction": {
+            "type": "string",
+            "label": "When a call is held",
+            "description": "Foresight-L holds uncertain calls for a person. A gateway has no approval step, so choose whether a held call fails the check (block) or passes (allow).",
+            "enum": ["block", "allow"],
+            "default": "block"
+          },
+          "profile": {
+            "type": "string",
+            "label": "Tool profile",
+            "description": "Optional hint for the kind of tools: mcp, api or system.",
+            "enum": ["", "mcp", "api", "system"],
+            "default": ""
+          }
+        }
+      }
+    }
+  ]
+}
