@@ -276,6 +276,13 @@
       "base_url": "https://api.together.xyz"
     },
     {
+      "id": "vanjobber",
+      "name": "1489258 B.C. LTD. (api.vanjobber.com)",
+      "object": "provider",
+      "description": "OpenAI-compatible API of 1489258 B.C. LTD., a Vancouver company and second-level reseller of Tencent Cloud through ACTELOS AI LIMITED. Every model is served by Tencent Cloud TokenHub in Singapore, at Tencent's list price.",
+      "base_url": "https://api.vanjobber.com/v1"
+    },
+    {
       "id": "voyage",
       "name": "Voyage AI",
       "object": "provider",
