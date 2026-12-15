@@ -54,6 +54,7 @@ import { handler as lassoclassify } from './lasso/classify';
 import { handler as exaonline } from './exa/online';
 import { handler as azurePii } from './azure/pii';
 import { handler as azureContentSafety } from './azure/contentSafety';
+import { handler as mastyfJudgeToolCalls } from './mastyf/judgeToolCalls';
 import { handler as promptSecurityProtectPrompt } from './promptsecurity/protectPrompt';
 import { handler as promptSecurityProtectResponse } from './promptsecurity/protectResponse';
 import { handler as panwPrismaAirsintercept } from './panw-prisma-airs/intercept';
@@ -160,6 +161,9 @@ export const plugins = {
     contentSafety: azureContentSafety,
     shieldPrompt: azureShieldPrompt,
     protectedMaterial: azureProtectedMaterial,
+  },
+  mastyf: {
+    judgeToolCalls: mastyfJudgeToolCalls,
   },
   promptsecurity: {
     protectPrompt: promptSecurityProtectPrompt,
