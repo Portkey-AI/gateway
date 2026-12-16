@@ -18,7 +18,7 @@
 
 <img src="https://cfassets.portkey.ai/sdk.gif" width="550px" alt="Portkey AI Gateway Demo showing LLM routing capabilities" style="margin-left:-35px">
 
-[Docs](https://portkey.wiki/gh-1) | [Enterprise](https://portkey.wiki/gh-2) | [Hosted Gateway](https://portkey.wiki/gh-3) | [Changelog](https://portkey.wiki/gh-4) | [API Reference](https://portkey.wiki/gh-5)
+[Docs](https://portkey.ai/docs/introduction/what-is-portkey) | [Enterprise](https://portkey.ai/for/enterprise) | [Hosted Gateway quickstart](https://portkey.ai/docs/introduction/make-your-first-request) | [Changelog](https://portkey.ai/docs/changelog/open-source) | [API Reference](https://portkey.ai/docs/api-reference/inference-api/introduction)
 
 
 [![License](https://img.shields.io/github/license/Ileriayo/markdown-badges)](./LICENSE)
