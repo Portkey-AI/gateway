@@ -41,6 +41,7 @@ interface AnthropicTool extends PromptCache {
     >;
     required: string[];
     $defs: Record<string, any>;
+    definitions?: Record<string, any>;
   };
   type?: string;
   display_width_px?: number;
@@ -381,6 +382,10 @@ export const AnthropicChatCompleteConfig: ProviderConfig = {
                 properties: tool.function.parameters?.properties || {},
                 required: tool.function.parameters?.required || [],
                 $defs: tool.function.parameters?.['$defs'] || {},
+                // Draft-07 schemas keep their `#/definitions/...` targets here.
+                ...(tool.function.parameters?.definitions && {
+                  definitions: tool.function.parameters.definitions,
+                }),
               },
               ...(tool.cache_control && {
                 cache_control: { type: 'ephemeral' },
