@@ -241,6 +241,13 @@
       "base_url": "https://api.reka.ai"
     },
     {
+      "id": "safeslice",
+      "name": "SafeSlice",
+      "object": "provider",
+      "description": "SafeSlice provides hosted Cohere-compatible document reranking with per-document prompt-injection screening, context slicing, and standalone document firewall endpoints hosted in EU-NL.",
+      "base_url": "https://api.vitalfew.dev/v1"
+    },
+    {
       "id": "sambanova",
       "name": "SambaNova",
       "object": "provider",
