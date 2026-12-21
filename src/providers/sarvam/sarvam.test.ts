@@ -64,9 +64,22 @@ describe('Sarvam API config', () => {
     ).toBe('https://api.sarvam.ai/v2');
   });
 
-  test('respects a custom host', async () => {
+  test('respects a custom host on sarvam.ai', async () => {
     expect(
       await SarvamAPIConfig.getBaseURL({
+        providerOptions: {
+          ...providerOptions,
+          customHost: 'https://proxy.sarvam.ai/v2',
+        },
+        c,
+        gatewayRequestURL: '',
+      })
+    ).toBe('https://proxy.sarvam.ai/v2');
+  });
+
+  test('rejects a custom host outside sarvam.ai', () => {
+    expect(() =>
+      SarvamAPIConfig.getBaseURL({
         providerOptions: {
           ...providerOptions,
           customHost: 'https://x.test/v2',
@@ -74,10 +87,10 @@ describe('Sarvam API config', () => {
         c,
         gatewayRequestURL: '',
       })
-    ).toBe('https://x.test/v2');
+    ).toThrow('Sarvam custom host must be an https://*.sarvam.ai URL');
   });
 
-  test('sends the API key as a bearer token', async () => {
+  test('sends the API key as a bearer token and identifies the gateway', async () => {
     expect(
       await SarvamAPIConfig.headers({
         c,
@@ -86,7 +99,10 @@ describe('Sarvam API config', () => {
         transformedRequestBody: {},
         transformedRequestUrl: '',
       })
-    ).toEqual({ Authorization: 'Bearer sk-test' });
+    ).toEqual({
+      Authorization: 'Bearer sk-test',
+      'User-Agent': 'Portkey Gateway/1.0',
+    });
   });
 
   test('maps supported endpoints', () => {
@@ -119,6 +135,50 @@ describe('Sarvam request transforms', () => {
     ) as Record<string, any>;
     expect(body.model).toBe('sarvam-105b');
     expect(body.messages).toEqual([{ role: 'user', content: 'hi' }]);
+  });
+
+  test('chat completions map the developer role to system', () => {
+    const body = transformToProviderRequest(
+      SARVAM,
+      {
+        model: 'sarvam-105b',
+        messages: [
+          { role: 'developer', content: 'be brief' },
+          { role: 'user', content: 'hi' },
+        ],
+      } as Params,
+      {} as Params,
+      'chatComplete',
+      {},
+      providerOptions
+    ) as Record<string, any>;
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'be brief' },
+      { role: 'user', content: 'hi' },
+    ]);
+  });
+
+  test('chat completions clamp n to 1 and drop legacy functions', () => {
+    const body = transformToProviderRequest(
+      SARVAM,
+      {
+        model: 'sarvam-105b',
+        messages: [{ role: 'user', content: 'hi' }],
+        n: 2,
+        functions: [{ name: 'getWeather', parameters: { type: 'object' } }],
+        function_call: 'auto',
+        top_k: 5,
+      } as Params,
+      {} as Params,
+      'chatComplete',
+      {},
+      providerOptions
+    ) as Record<string, any>;
+
+    expect(body.n).toBe(1);
+    expect(body.top_k).toBe(5);
+    expect(body).not.toHaveProperty('functions');
+    expect(body).not.toHaveProperty('function_call');
   });
 
   test('chat completions pass through OpenAI parameters', () => {

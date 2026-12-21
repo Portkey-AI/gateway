@@ -1,16 +1,15 @@
 import { SARVAM } from '../../globals';
-import { ParameterConfig, ProviderConfig } from '../types';
-import { OpenAIChatCompleteConfig } from '../openai/chatComplete';
+import { chatCompleteParams } from '../open-ai-base';
+import { ProviderConfig } from '../types';
 
-const sarvamModelConfig = OpenAIChatCompleteConfig.model as ParameterConfig;
-
-export const SarvamChatCompleteConfig: ProviderConfig = {
-  ...OpenAIChatCompleteConfig,
-  model: {
-    ...sarvamModelConfig,
-    default: 'sarvam-105b',
-  },
-};
+export const SarvamChatCompleteConfig: ProviderConfig = chatCompleteParams(
+  ['functions', 'function_call'],
+  { model: 'sarvam-105b' },
+  {
+    n: { param: 'n', default: 1, min: 1, max: 1 },
+    top_k: { param: 'top_k' },
+  }
+);
 
 interface SarvamStreamChunk {
   id: string;
