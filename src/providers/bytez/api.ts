@@ -13,8 +13,13 @@ const BytezInferenceAPI: ProviderAPIConfig = {
 
     return headers;
   },
-  getEndpoint: ({ gatewayRequestBodyJSON: { version = 2, model } }) =>
-    `/models/v${version}/${model}`,
+  getEndpoint: ({ gatewayRequestBodyJSON }) => {
+    const { version = 2, model } = gatewayRequestBodyJSON as {
+      version?: number;
+      model?: string;
+    };
+    return `/models/v${version}/${model}`;
+  },
 };
 
 export default BytezInferenceAPI;

@@ -220,6 +220,13 @@
       "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
     },
     {
+      "id": "opencode",
+      "name": "OpenCode",
+      "object": "provider",
+      "description": "OpenCode provides an OpenAI-compatible inference API for accessing hosted coding models through a single endpoint.",
+      "base_url": "https://opencode.ai/inference/openai/v1"
+    },
+    {
       "id": "perplexity-ai",
       "name": "Perplexity AI",
       "object": "provider",
