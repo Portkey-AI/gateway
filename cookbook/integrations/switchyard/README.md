@@ -2,6 +2,8 @@
 
 This spike uses Portkey's `2.0.0` branch at
 `8febc1dc1d85053dd374922e547b4db1af0fab79`. Its package version is `2.2.3`.
+Switchyard is pinned to `v0.5.0`
+(`152289fb80c47d3f467b4316fa9bc46083aad6b3`).
 
 Switchyard runs the routing algorithm. Portkey makes the model calls using its
 existing credentials, permissions, hooks, retries, logging, and HTTP clients.
@@ -11,11 +13,17 @@ drives the same routing steps exposed by Switchyard's Python bindings.
 
 ## Enable it
 
-Use Node 22.19 or newer and build the companion Switchyard TypeScript package.
-The Python-aligned `AlgorithmFactory`, `runStream`, and `TranslationEngine`
-bindings used here are unpublished development code. Make that build available
-locally as `@switchyard/libsy`. A published dependency and lockfile update are
-still needed before merge.
+Use Node 22.19 or newer. The `AlgorithmFactory`, `runStream`, and
+`TranslationEngine` bindings are included in the Switchyard 0.5.0 source release.
+The GitHub release currently has no attached Node package archives, and npm
+publication is separate. Build the tagged source with its pinned Rust toolchain:
+
+```sh
+git clone --branch v0.5.0 --depth 1 https://github.com/NVIDIA-NeMo/Switchyard.git
+cd Switchyard
+npm --prefix bindings/typescript ci
+npm --prefix bindings/typescript run build:release
+```
 
 For local testing, link the built package from the gateway checkout:
 
@@ -23,6 +31,9 @@ For local testing, link the built package from the gateway checkout:
 mkdir -p node_modules/@switchyard
 ln -s /absolute/path/to/switchyard/bindings/typescript node_modules/@switchyard/libsy
 ```
+
+This local package setup is for the demo. An installable dependency and lockfile
+entry are still needed before merge; this PR does not publish packages.
 
 Keep the normal Portkey control-plane and authentication setup. Start its LLM
 Node service with:
