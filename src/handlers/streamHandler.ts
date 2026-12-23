@@ -321,6 +321,33 @@ export function handleStreamingMode(
   const isSleepTimeRequired = proxyProvider === AZURE_OPEN_AI ? true : false;
   const encoder = new TextEncoder();
 
+  // A client can cancel while the provider is silent. Waiting for the next
+  // writer.write() to fail would leave the upstream read pending indefinitely.
+  let clientCancelled = false;
+  writer.closed.catch(async (reason) => {
+    clientCancelled = true;
+    try {
+      await reader.cancel(reason);
+    } catch (error) {
+      console.error(
+        'Failed to cancel the provider stream:',
+        proxyProvider,
+        error
+      );
+    }
+  });
+
+  const finishStream = async () => {
+    if (!clientCancelled) {
+      try {
+        await writer.close();
+      } catch (closeError) {
+        console.error('Failed to close the writer:', proxyProvider, closeError);
+      }
+    }
+    reader.releaseLock();
+  };
+
   if (proxyProvider === BEDROCK) {
     (async () => {
       try {
@@ -340,17 +367,15 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
-        console.error('Error during stream processing:', proxyProvider, error);
-      } finally {
-        try {
-          await writer.close();
-        } catch (closeError) {
+        if (!clientCancelled) {
           console.error(
-            'Failed to close the writer:',
+            'Error during stream processing:',
             proxyProvider,
-            closeError
+            error
           );
         }
+      } finally {
+        await finishStream();
       }
     })();
   } else {
@@ -374,17 +399,15 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
-        console.error('Error during stream processing:', proxyProvider, error);
-      } finally {
-        try {
-          await writer.close();
-        } catch (closeError) {
+        if (!clientCancelled) {
           console.error(
-            'Failed to close the writer:',
+            'Error during stream processing:',
             proxyProvider,
-            closeError
+            error
           );
         }
+      } finally {
+        await finishStream();
       }
     })();
   }
