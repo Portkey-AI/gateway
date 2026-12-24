@@ -48,6 +48,7 @@ import { handler as promptfooPii } from './promptfoo/pii';
 import { handler as promptfooHarm } from './promptfoo/harm';
 import { handler as promptfooGuard } from './promptfoo/guard';
 import { handler as pangeapii } from './pangea/pii';
+import { handler as alliusredact } from './allius/redact';
 import { pluginHandler as bedrockHandler } from './bedrock/index';
 import { handler as acuvityScan } from './acuvity/scan';
 import { handler as lassoclassify } from './lasso/classify';
@@ -137,6 +138,9 @@ export const plugins = {
   pangea: {
     textGuard: pangeatextGuard,
     pii: pangeapii,
+  },
+  allius: {
+    redact: alliusredact,
   },
   promptfoo: {
     pii: promptfooPii,
