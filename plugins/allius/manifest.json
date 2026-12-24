@@ -1,0 +1,96 @@
+{
+  "id": "allius",
+  "description": "Allius: reversible PII redaction. Swaps names, emails, phone, card and ID numbers for realistic stand-ins before the model sees them, and puts the real values back in the reply.",
+  "credentials": {
+    "type": "object",
+    "properties": {
+      "apiKey": {
+        "type": "string",
+        "label": "API Key",
+        "description": "Your Allius API key. Create one at https://allius.app/console.",
+        "encrypted": true
+      },
+      "apiBase": {
+        "type": "string",
+        "label": "API base URL",
+        "description": "Optional. Defaults to https://allius.app/v1."
+      }
+    },
+    "required": ["apiKey"]
+  },
+  "functions": [
+    {
+      "name": "Redact and restore PII",
+      "id": "redact",
+      "supportedHooks": ["beforeRequestHook", "afterRequestHook"],
+      "type": "guardrail",
+      "description": [
+        {
+          "type": "subHeading",
+          "text": "Before the request: replaces personal details in every message with realistic stand-ins, so the model never sees them. After the request: puts the real values back in the reply, inside the gateway. Add it to both hooks. Set deny on the beforeRequest guardrail so a request Allius could not check is blocked rather than sent."
+        }
+      ],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "label": "Mode",
+            "enum": ["general", "medical", "legal", "finance"],
+            "default": "general",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "medical adds medical details; legal also hides organisations and is strict; finance hides companies and is strict."
+              }
+            ]
+          },
+          "organisations": {
+            "type": "boolean",
+            "label": "Hide organisations",
+            "default": false,
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Also replace the names of private companies and organisations."
+              }
+            ]
+          },
+          "strict": {
+            "type": "boolean",
+            "label": "Strict",
+            "default": false,
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Fail when Allius cannot decide whether a word is a person's name, instead of sending it."
+              }
+            ]
+          },
+          "restore": {
+            "type": "boolean",
+            "label": "Restore the reply",
+            "default": true,
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "On the afterRequest hook, put the real values back in the reply. The map stays in the gateway's memory for that request; the reply is not sent to Allius."
+              }
+            ]
+          },
+          "timeout": {
+            "type": "number",
+            "label": "Timeout",
+            "default": 5000,
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Timeout in milliseconds for each Allius call."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
