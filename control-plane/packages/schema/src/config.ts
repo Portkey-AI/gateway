@@ -1,3 +1,5 @@
+export const INVALIDATION_CHANNEL = 'config:invalidate';
+
 export const CONFIG_KEYS_TO_PRESERVE: string[] = [
   'override_params',
   'params',
