@@ -85,6 +85,10 @@ const IPV4_RANGES = {
 export const requestValidator = (c: Context, next: any) => {
   const requestHeaders = Object.fromEntries(c.req.raw.headers);
 
+  if (c.get('resolvedConfig' as any)) {
+    return next();
+  }
+
   const contentType = requestHeaders['content-type'];
   if (
     !!contentType &&

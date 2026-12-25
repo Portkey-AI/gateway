@@ -1,7 +1,4 @@
-import {
-  constructConfigFromRequestHeaders,
-  tryTargetsRecursively,
-} from './handlerUtils';
+import { getRequestConfig, tryTargetsRecursively } from './handlerUtils';
 import { Context } from 'hono';
 
 /**
@@ -16,7 +13,7 @@ export async function createTranslationHandler(c: Context): Promise<Response> {
   try {
     let request = await c.req.raw.formData();
     let requestHeaders = Object.fromEntries(c.req.raw.headers);
-    const camelCaseConfig = constructConfigFromRequestHeaders(requestHeaders);
+    const camelCaseConfig = getRequestConfig(c, requestHeaders);
     const tryTargetsResponse = await tryTargetsRecursively(
       c,
       camelCaseConfig ?? {},

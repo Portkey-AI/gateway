@@ -1,8 +1,5 @@
 import { Context } from 'hono';
-import {
-  constructConfigFromRequestHeaders,
-  tryTargetsRecursively,
-} from './handlerUtils';
+import { getRequestConfig, tryTargetsRecursively } from './handlerUtils';
 import { endpointStrings } from '../providers/types';
 
 function modelResponsesHandler(
@@ -13,7 +10,7 @@ function modelResponsesHandler(
     try {
       let requestHeaders = Object.fromEntries(c.req.raw.headers);
       let request = method === 'POST' ? await c.req.json() : {};
-      const camelCaseConfig = constructConfigFromRequestHeaders(requestHeaders);
+      const camelCaseConfig = getRequestConfig(c, requestHeaders);
       const tryTargetsResponse = await tryTargetsRecursively(
         c,
         camelCaseConfig ?? {},

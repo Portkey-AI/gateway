@@ -1,5 +1,5 @@
 import { Context } from 'hono';
-import { constructConfigFromRequestHeaders } from './handlerUtils';
+import { getRequestConfig } from './handlerUtils';
 import { ProviderAPIConfig } from '../providers/types';
 import Providers from '../providers';
 import { Options } from '../types/requestBody';
@@ -31,9 +31,7 @@ export async function realTimeHandler(c: Context): Promise<Response> {
   try {
     const requestHeaders = Object.fromEntries(c.req.raw.headers);
 
-    const providerOptions = constructConfigFromRequestHeaders(
-      requestHeaders
-    ) as Options;
+    const providerOptions = getRequestConfig(c, requestHeaders) as Options;
     const provider = providerOptions.provider ?? '';
     const apiConfig: ProviderAPIConfig = Providers[provider].api;
     const url = getURLForOutgoingConnection(

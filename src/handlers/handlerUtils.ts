@@ -833,6 +833,18 @@ export async function tryTargetsRecursively(
   return response!;
 }
 
+export function getRequestConfig(
+  c: Context,
+  requestHeaders: Record<string, any>
+): Options | Targets {
+  const resolved = c.get('resolvedConfig' as any) as
+    | Options
+    | Targets
+    | undefined;
+  if (resolved) return resolved;
+  return constructConfigFromRequestHeaders(requestHeaders);
+}
+
 export function constructConfigFromRequestHeaders(
   requestHeaders: Record<string, any>
 ): Options | Targets {

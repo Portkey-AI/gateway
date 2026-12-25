@@ -1,8 +1,5 @@
 import { Context } from 'hono';
-import {
-  constructConfigFromRequestHeaders,
-  tryTargetsRecursively,
-} from './handlerUtils';
+import { getRequestConfig, tryTargetsRecursively } from './handlerUtils';
 
 const getEndpointString = (c: Context) => {
   const jobId = c.req.param('jobId');
@@ -37,7 +34,7 @@ async function finetuneHandler(c: Context) {
     const request = BODY_SUPPORTED_ENDPOINTS.includes(endpoint)
       ? await c.req.json()
       : {};
-    const camelCaseConfig = constructConfigFromRequestHeaders(requestHeaders);
+    const camelCaseConfig = getRequestConfig(c, requestHeaders);
     const tryTargetsResponse = await tryTargetsRecursively(
       c,
       camelCaseConfig ?? {},
