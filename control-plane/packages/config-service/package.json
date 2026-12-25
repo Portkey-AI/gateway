@@ -1,0 +1,19 @@
+{
+  "name": "@gateway/config-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@gateway/control-schema": "*",
+    "hono": "^4.9.7",
+    "ioredis": "^5.8.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}
