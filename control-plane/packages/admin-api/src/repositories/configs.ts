@@ -1,3 +1,5 @@
+import { insertOutbox } from './outbox';
+
 export interface ConfigVersionRecord {
   id: string;
   config_id: string;
@@ -62,6 +64,11 @@ export function createConfigRepo(pool: {
           'UPDATE configs SET current_version_id = $2 WHERE id = $1',
           [configId, ver.rows[0].id]
         );
+        await insertOutbox(client, 'config.updated', {
+          workspaceId,
+          configId,
+          versionNo: 1,
+        });
         await client.query('COMMIT');
         return toRecord({
           ...cfg.rows[0],
@@ -117,6 +124,13 @@ export function createConfigRepo(pool: {
             versionId,
           ]
         );
+        if (input.config !== undefined) {
+          await insertOutbox(client, 'config.updated', {
+            workspaceId,
+            configId: id,
+            versionNo,
+          });
+        }
         await client.query('COMMIT');
         return toRecord({
           ...updated.rows[0],

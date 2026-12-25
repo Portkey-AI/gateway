@@ -1,4 +1,5 @@
 import { encryptJson, decryptJson } from '@gateway/control-schema';
+import { insertOutbox } from './outbox';
 
 export interface ProviderRecord {
   id: string;
@@ -101,6 +102,11 @@ export function createProviderRepo(pool: {
           merged.status,
         ]
       );
+      await insertOutbox(pool, 'provider.updated', {
+        workspaceId,
+        providerId: id,
+        slug: merged.slug,
+      });
       return toRecord(res.rows[0]);
     },
 
@@ -109,6 +115,12 @@ export function createProviderRepo(pool: {
         'DELETE FROM providers WHERE workspace_id = $1 AND id = $2 RETURNING id',
         [workspaceId, id]
       );
+      if (res.rowCount > 0) {
+        await insertOutbox(pool, 'provider.updated', {
+          workspaceId,
+          providerId: id,
+        });
+      }
       return res.rowCount > 0;
     },
   };

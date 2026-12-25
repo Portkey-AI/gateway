@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from 'crypto';
+import { insertOutbox } from './outbox';
 
 export interface ApiKeyRecord {
   id: string;
@@ -102,7 +103,14 @@ export function createApiKeyRepo(pool: {
           input.expires_at ?? null,
         ]
       );
-      return res.rows[0] ? toRecord(res.rows[0]) : null;
+      if (res.rows[0]) {
+        await insertOutbox(pool, 'apikey.updated', {
+          workspaceId,
+          apiKeyId: id,
+        });
+        return toRecord(res.rows[0]);
+      }
+      return null;
     },
 
     async rotate(workspaceId: string, id: string) {
@@ -113,6 +121,7 @@ export function createApiKeyRepo(pool: {
         [workspaceId, id, hashApiKey(key), key.slice(0, 8)]
       );
       if (!res.rows[0]) return null;
+      await insertOutbox(pool, 'apikey.updated', { workspaceId, apiKeyId: id });
       return { record: toRecord(res.rows[0]), plaintextKey: key };
     },
 
@@ -121,6 +130,12 @@ export function createApiKeyRepo(pool: {
         'DELETE FROM api_keys WHERE workspace_id = $1 AND id = $2 RETURNING id',
         [workspaceId, id]
       );
+      if (res.rowCount > 0) {
+        await insertOutbox(pool, 'apikey.updated', {
+          workspaceId,
+          apiKeyId: id,
+        });
+      }
       return res.rowCount > 0;
     },
   };
