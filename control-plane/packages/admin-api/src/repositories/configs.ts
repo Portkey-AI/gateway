@@ -193,6 +193,29 @@ export function createConfigRepo(pool: {
       return res.rows;
     },
 
+    async listCurrentByWorkspace(workspaceId: string): Promise<
+      Array<{
+        id: string;
+        workspace_id: string;
+        config: Record<string, any>;
+        config_version_no: number;
+      }>
+    > {
+      const res = await pool.query(
+        `SELECT c.id, c.workspace_id, cv.config, cv.version_no AS config_version_no
+         FROM configs c
+         JOIN config_versions cv ON cv.id = c.current_version_id
+         WHERE c.workspace_id = $1 AND c.deleted_at IS NULL`,
+        [workspaceId]
+      );
+      return res.rows.map((r: any) => ({
+        id: r.id,
+        workspace_id: r.workspace_id,
+        config: r.config,
+        config_version_no: Number(r.config_version_no),
+      }));
+    },
+
     async remove(workspaceId: string, id: string): Promise<boolean> {
       const res = await pool.query(
         `UPDATE configs SET deleted_at = now()
