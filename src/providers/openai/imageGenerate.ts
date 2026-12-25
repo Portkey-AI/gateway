@@ -1,17 +1,13 @@
 import { OPEN_AI } from '../../globals';
 import { ErrorResponse, ImageGenerateResponse, ProviderConfig } from '../types';
-import { OpenAIErrorResponseTransform } from './utils';
+import { explicitOpenAIModel, OpenAIErrorResponseTransform } from './utils';
 
 export const OpenAIImageGenerateConfig: ProviderConfig = {
   prompt: {
     param: 'prompt',
     required: true,
   },
-  model: {
-    param: 'model',
-    required: true,
-    default: 'dall-e-2',
-  },
+  model: explicitOpenAIModel('image generation'),
   n: {
     param: 'n',
     min: 1,

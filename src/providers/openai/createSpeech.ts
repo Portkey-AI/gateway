@@ -1,13 +1,9 @@
 import { OPEN_AI } from '../../globals';
 import { ErrorResponse, ProviderConfig } from '../types';
-import { OpenAIErrorResponseTransform } from './utils';
+import { explicitOpenAIModel, OpenAIErrorResponseTransform } from './utils';
 
 export const OpenAICreateSpeechConfig: ProviderConfig = {
-  model: {
-    param: 'model',
-    required: true,
-    default: 'tts-1',
-  },
+  model: explicitOpenAIModel('speech generation'),
   input: {
     param: 'input',
     required: true,
