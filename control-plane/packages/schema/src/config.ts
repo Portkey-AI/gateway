@@ -50,15 +50,3 @@ export function convertKeysToCamelCase(
     return result;
   }, {});
 }
-
-export interface ConfigEnvelope {
-  version: 1;
-  workspaceId: string;
-  configId: string | null;
-  configVersion: number | null;
-  etag: string;
-  config: Record<string, any>;
-  enforcements: Record<string, any>;
-  policies: { rateLimits: any[]; usageLimits: any[] };
-  apiKey?: { id: string; workspaceId: string; scopes: string[] };
-}

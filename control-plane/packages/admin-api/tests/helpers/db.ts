@@ -17,6 +17,6 @@ export async function createTestDb(): Promise<Client> {
 
 export async function truncateAll(client: Client): Promise<void> {
   await client.query(
-    'TRUNCATE organizations, workspaces, providers, configs, config_versions, api_keys, outbox_events, release_manifests, publish_jobs RESTART IDENTITY CASCADE'
+    'TRUNCATE organizations, workspaces, providers, configs, config_versions, api_keys, release_manifests, publish_jobs RESTART IDENTITY CASCADE'
   );
 }
