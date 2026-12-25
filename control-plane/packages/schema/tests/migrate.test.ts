@@ -26,6 +26,9 @@ describe('runMigrations', () => {
     try {
       await client.query('DROP TABLE IF EXISTS mig_test_a');
       await client.query('DROP TABLE IF EXISTS mig_test_b');
+      await client.query(
+        "DELETE FROM schema_migrations WHERE name IN ('0001_test.sql','0002_test.sql')"
+      );
       const first = await runMigrations(client, dir);
       expect(first).toEqual(['0001_test.sql', '0002_test.sql']);
       const second = await runMigrations(client, dir);
@@ -33,6 +36,9 @@ describe('runMigrations', () => {
     } finally {
       await client.query('DROP TABLE IF EXISTS mig_test_a');
       await client.query('DROP TABLE IF EXISTS mig_test_b');
+      await client.query(
+        "DELETE FROM schema_migrations WHERE name IN ('0001_test.sql','0002_test.sql')"
+      );
       await client.end();
     }
   });
