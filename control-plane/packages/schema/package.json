@@ -1,0 +1,17 @@
+{
+  "name": "@gateway/control-schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "migrate": "tsx src/db/migrate-cli.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}
