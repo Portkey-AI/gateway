@@ -1,8 +1,6 @@
 import { ResponseService } from '../../../../../src/handlers/services/responseService';
 import { RequestContext } from '../../../../../src/handlers/services/requestContext';
-import { ProviderContext } from '../../../../../src/handlers/services/providerContext';
 import { HooksService } from '../../../../../src/handlers/services/hooksService';
-import { LogsService } from '../../../../../src/handlers/services/logsService';
 import { responseHandler } from '../../../../../src/handlers/responseHandlers';
 import { getRuntimeKey } from 'hono/adapter';
 import {
@@ -12,23 +10,25 @@ import {
 } from '../../../../../src/globals';
 
 // Mock dependencies
-jest.mock('../../responseHandlers');
+jest.mock('../../../../../src/handlers/responseHandlers');
 jest.mock('hono/adapter');
 
 describe('ResponseService', () => {
   let mockRequestContext: RequestContext;
-  let mockProviderContext: ProviderContext;
   let mockHooksService: HooksService;
-  let mockLogsService: LogsService;
   let responseService: ResponseService;
 
   beforeEach(() => {
+    jest.clearAllMocks();
+    (getRuntimeKey as jest.Mock).mockReturnValue('node');
+
     mockRequestContext = {
       index: 0,
       traceId: 'trace-123',
       provider: 'openai',
       isStreaming: false,
       params: { model: 'gpt-4', messages: [] },
+      providerOption: { provider: 'openai' },
       strictOpenAiCompliance: true,
       requestURL: 'https://api.openai.com/v1/chat/completions',
       honoContext: {
@@ -36,25 +36,33 @@ describe('ResponseService', () => {
       },
     } as unknown as RequestContext;
 
-    mockProviderContext = {} as ProviderContext;
-
     mockHooksService = {
       areSyncHooksAvailable: false,
+      hookSpan: { id: 'span-1' },
     } as unknown as HooksService;
 
-    mockLogsService = {} as LogsService;
-
-    responseService = new ResponseService(
-      mockRequestContext,
-      mockProviderContext,
-      mockHooksService,
-      mockLogsService
-    );
-
-    // Reset mocks
-    jest.clearAllMocks();
-    (getRuntimeKey as jest.Mock).mockReturnValue('node');
+    responseService = new ResponseService(mockRequestContext, mockHooksService);
   });
+
+  const expectedResponseHandlerArgs = (
+    response: Response,
+    responseTransformer: string | undefined,
+    isCacheHit: boolean,
+    context: RequestContext = mockRequestContext
+  ) => [
+    context.honoContext,
+    response,
+    context.isStreaming,
+    context.providerOption,
+    responseTransformer,
+    context.requestURL,
+    isCacheHit,
+    context.params,
+    context.strictOpenAiCompliance,
+    context.honoContext.req.url,
+    mockHooksService.areSyncHooksAvailable,
+    mockHooksService.hookSpan?.id,
+  ];
 
   describe('create', () => {
     let mockResponse: Response;
@@ -106,6 +114,7 @@ describe('ResponseService', () => {
         mockResponse.headers.get(RESPONSE_HEADER_KEYS.RETRY_ATTEMPT_COUNT)
       ).toBe('0');
       expect(mockResponse.headers.get(HEADER_KEYS.PROVIDER)).toBe('openai');
+      expect(responseHandler).not.toHaveBeenCalled();
     });
 
     it('should create response for non-mapped response', async () => {
@@ -134,19 +143,10 @@ describe('ResponseService', () => {
       const result = await responseService.create(options);
 
       expect(responseHandler).toHaveBeenCalledWith(
-        mockResponse,
-        mockRequestContext.isStreaming,
-        mockRequestContext.provider,
-        'chatComplete',
-        mockRequestContext.requestURL,
-        false,
-        mockRequestContext.params,
-        mockRequestContext.strictOpenAiCompliance,
-        mockRequestContext.honoContext.req.url,
-        mockHooksService.areSyncHooksAvailable
+        ...expectedResponseHandlerArgs(mockResponse, 'chatComplete', false)
       );
 
-      expect(result.response).toEqual(mockResponse);
+      expect(result.response).toBe(mappedResponse);
       expect(result.responseJson).toBe(responseJson);
       expect(result.originalResponseJson).toBe(originalJson);
     });
@@ -170,19 +170,10 @@ describe('ResponseService', () => {
         responseJson: null,
       });
 
-      const result = await responseService.create(options);
+      await responseService.create(options);
 
       expect(responseHandler).toHaveBeenCalledWith(
-        mockResponse,
-        mockRequestContext.isStreaming,
-        mockRequestContext.provider,
-        'chatComplete',
-        mockRequestContext.requestURL,
-        true, // isCacheHit should be true
-        mockRequestContext.params,
-        mockRequestContext.strictOpenAiCompliance,
-        mockRequestContext.honoContext.req.url,
-        mockHooksService.areSyncHooksAvailable
+        ...expectedResponseHandlerArgs(mockResponse, 'chatComplete', true)
       );
 
       expect(mockResponse.headers.get(RESPONSE_HEADER_KEYS.CACHE_STATUS)).toBe(
@@ -190,7 +181,7 @@ describe('ResponseService', () => {
       );
     });
 
-    it('should throw error for non-ok response', async () => {
+    it('should return non-ok already-mapped response with headers updated', async () => {
       const errorResponse = new Response('{"error": "Bad Request"}', {
         status: 400,
       });
@@ -206,32 +197,13 @@ describe('ResponseService', () => {
         retryAttempt: 0,
       };
 
-      await expect(responseService.create(options)).rejects.toThrow();
-    });
+      const result = await responseService.create(options);
 
-    it('should handle error response correctly', async () => {
-      const errorResponse = new Response('{"error": "Internal Server Error"}', {
-        status: 500,
-      });
-      const options = {
-        response: errorResponse,
-        responseTransformer: undefined,
-        isResponseAlreadyMapped: true,
-        cache: {
-          isCacheHit: false,
-          cacheStatus: 'MISS',
-          cacheKey: undefined,
-        },
-        retryAttempt: 0,
-      };
-
-      try {
-        await responseService.create(options);
-      } catch (error: any) {
-        expect(error.status).toBe(500);
-        expect(error.response).toBe(errorResponse);
-        expect(error.message).toBe('{"error": "Internal Server Error"}');
-      }
+      expect(result.response).toBe(errorResponse);
+      expect(result.response.status).toBe(400);
+      expect(errorResponse.headers.get(RESPONSE_HEADER_KEYS.TRACE_ID)).toBe(
+        'trace-123'
+      );
     });
 
     it('should not add cache status header when not provided', async () => {
@@ -262,9 +234,7 @@ describe('ResponseService', () => {
 
       const serviceWithPortkey = new ResponseService(
         contextWithPortkey,
-        mockProviderContext,
-        mockHooksService,
-        mockLogsService
+        mockHooksService
       );
 
       const options = {
@@ -303,16 +273,7 @@ describe('ResponseService', () => {
       );
 
       expect(responseHandler).toHaveBeenCalledWith(
-        mockResponse,
-        mockRequestContext.isStreaming,
-        mockRequestContext.provider,
-        'chatComplete',
-        mockRequestContext.requestURL,
-        false,
-        mockRequestContext.params,
-        mockRequestContext.strictOpenAiCompliance,
-        mockRequestContext.honoContext.req.url,
-        mockHooksService.areSyncHooksAvailable
+        ...expectedResponseHandlerArgs(mockResponse, 'chatComplete', false)
       );
 
       expect(result).toBe(expectedResult);
@@ -326,9 +287,7 @@ describe('ResponseService', () => {
 
       const streamingService = new ResponseService(
         streamingContext,
-        mockProviderContext,
-        mockHooksService,
-        mockLogsService
+        mockHooksService
       );
 
       const mockResponse = new Response('{}');
@@ -341,16 +300,12 @@ describe('ResponseService', () => {
       await streamingService.getResponse(mockResponse, 'chatComplete', false);
 
       expect(responseHandler).toHaveBeenCalledWith(
-        mockResponse,
-        true, // isStreaming should be true
-        streamingContext.provider,
-        'chatComplete',
-        streamingContext.requestURL,
-        false,
-        streamingContext.params,
-        streamingContext.strictOpenAiCompliance,
-        streamingContext.honoContext.req.url,
-        mockHooksService.areSyncHooksAvailable
+        ...expectedResponseHandlerArgs(
+          mockResponse,
+          'chatComplete',
+          false,
+          streamingContext
+        )
       );
     });
 
@@ -365,16 +320,7 @@ describe('ResponseService', () => {
       await responseService.getResponse(mockResponse, 'chatComplete', true);
 
       expect(responseHandler).toHaveBeenCalledWith(
-        mockResponse,
-        mockRequestContext.isStreaming,
-        mockRequestContext.provider,
-        'chatComplete',
-        mockRequestContext.requestURL,
-        true, // isCacheHit should be true
-        mockRequestContext.params,
-        mockRequestContext.strictOpenAiCompliance,
-        mockRequestContext.honoContext.req.url,
-        mockHooksService.areSyncHooksAvailable
+        ...expectedResponseHandlerArgs(mockResponse, 'chatComplete', true)
       );
     });
   });
@@ -461,9 +407,7 @@ describe('ResponseService', () => {
 
       const serviceWithPortkey = new ResponseService(
         contextWithPortkey,
-        mockProviderContext,
-        mockHooksService,
-        mockLogsService
+        mockHooksService
       );
 
       serviceWithPortkey.updateHeaders(mockResponse, 'MISS', 0);
@@ -479,9 +423,7 @@ describe('ResponseService', () => {
 
       const serviceWithEmptyProvider = new ResponseService(
         contextWithEmptyProvider,
-        mockProviderContext,
-        mockHooksService,
-        mockLogsService
+        mockHooksService
       );
 
       serviceWithEmptyProvider.updateHeaders(mockResponse, 'MISS', 0);

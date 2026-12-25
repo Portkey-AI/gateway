@@ -1,11 +1,13 @@
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { RequestBuilder, URLBuilder } from './requestBuilder';
 import { join } from 'path';
+
+const hasCreds = existsSync(join(__dirname, '.creds.json'));
 
 let requestBuilder: RequestBuilder, urlBuilder: URLBuilder;
 
 // Gateway tests
-describe('core functionality', () => {
+(hasCreds ? describe : describe.skip)('core functionality', () => {
   beforeEach(() => {
     requestBuilder = new RequestBuilder();
     urlBuilder = new URLBuilder();
@@ -198,7 +200,7 @@ describe.skip('tryPost-provider-specific', () => {
   });
 });
 
-describe('tryPost-error-handling', () => {
+(hasCreds ? describe : describe.skip)('tryPost-error-handling', () => {
   beforeEach(() => {
     requestBuilder = new RequestBuilder();
     urlBuilder = new URLBuilder();
@@ -245,7 +247,7 @@ describe('tryPost-error-handling', () => {
   });
 });
 
-describe('tryPost-hooks-and-guardrails', () => {
+(hasCreds ? describe : describe.skip)('tryPost-hooks-and-guardrails', () => {
   const containsGuardrail = (
     words: string[] = ['word1', 'word2'],
     operator: string = 'any',
@@ -454,7 +456,7 @@ describe('tryPost-hooks-and-guardrails', () => {
   });
 });
 
-describe('tryPost-caching', () => {
+(hasCreds ? describe : describe.skip)('tryPost-caching', () => {
   beforeEach(() => {
     requestBuilder = new RequestBuilder();
     urlBuilder = new URLBuilder();

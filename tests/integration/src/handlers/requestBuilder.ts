@@ -1,8 +1,14 @@
 import { Portkey } from 'portkey-ai';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-const creds = JSON.parse(readFileSync(join(__dirname, '.creds.json'), 'utf8'));
+const credsFile = join(__dirname, '.creds.json');
+const creds = JSON.parse(
+  readFileSync(
+    existsSync(credsFile) ? credsFile : join(__dirname, '.creds.example.json'),
+    'utf8'
+  )
+);
 
 export class RequestBuilder {
   private requestBody: Record<string, any> | FormData = {};

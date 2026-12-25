@@ -2,12 +2,17 @@ import { Context } from 'hono';
 import { env, getRuntimeKey } from 'hono/adapter';
 
 const isNodeInstance = getRuntimeKey() == 'node';
-let path: any;
-let fs: any;
-if (isNodeInstance) {
-  path = await import('path');
-  fs = await import('fs');
+
+function getNodeBuiltin(name: string): any {
+  const proc: any = (globalThis as any)?.process;
+  if (typeof proc?.getBuiltinModule === 'function') {
+    return proc.getBuiltinModule(name);
+  }
+  return undefined;
 }
+
+const path: any = isNodeInstance ? getNodeBuiltin('path') : undefined;
+const fs: any = isNodeInstance ? getNodeBuiltin('fs') : undefined;
 
 export function getValueOrFileContents(value?: string, ignore?: boolean) {
   if (!value || ignore) return value;
@@ -15,9 +20,11 @@ export function getValueOrFileContents(value?: string, ignore?: boolean) {
   try {
     // Check if value looks like a file path
     if (
-      value.startsWith('/') ||
-      value.startsWith('./') ||
-      value.startsWith('../')
+      (value.startsWith('/') ||
+        value.startsWith('./') ||
+        value.startsWith('../')) &&
+      path &&
+      fs
     ) {
       // Resolve the path (handle relative paths)
       const resolvedPath = path.resolve(value);
