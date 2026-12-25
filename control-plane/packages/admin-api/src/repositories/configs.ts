@@ -1,4 +1,4 @@
-import { insertOutbox } from './outbox';
+import { enqueuePublishJob } from './publishJobs';
 
 export interface ConfigVersionRecord {
   id: string;
@@ -64,10 +64,10 @@ export function createConfigRepo(pool: {
           'UPDATE configs SET current_version_id = $2 WHERE id = $1',
           [configId, ver.rows[0].id]
         );
-        await insertOutbox(client, 'config.updated', {
+        await enqueuePublishJob(client, {
           workspaceId,
-          configId,
-          versionNo: 1,
+          entityType: 'config',
+          entityId: configId,
         });
         await client.query('COMMIT');
         return toRecord({
@@ -125,10 +125,10 @@ export function createConfigRepo(pool: {
           ]
         );
         if (input.config !== undefined) {
-          await insertOutbox(client, 'config.updated', {
+          await enqueuePublishJob(client, {
             workspaceId,
-            configId: id,
-            versionNo,
+            entityType: 'config',
+            entityId: id,
           });
         }
         await client.query('COMMIT');

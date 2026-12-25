@@ -1,5 +1,5 @@
 import { encryptJson, decryptJson } from '@gateway/control-schema';
-import { insertOutbox } from './outbox';
+import { enqueuePublishJob } from './publishJobs';
 
 export interface ProviderRecord {
   id: string;
@@ -42,6 +42,11 @@ export function createProviderRepo(pool: {
           input.status ?? 'active',
         ]
       );
+      await enqueuePublishJob(pool, {
+        workspaceId,
+        entityType: 'provider',
+        entityId: res.rows[0].id,
+      });
       return toRecord(res.rows[0]);
     },
 
@@ -102,10 +107,10 @@ export function createProviderRepo(pool: {
           merged.status,
         ]
       );
-      await insertOutbox(pool, 'provider.updated', {
+      await enqueuePublishJob(pool, {
         workspaceId,
-        providerId: id,
-        slug: merged.slug,
+        entityType: 'provider',
+        entityId: id,
       });
       return toRecord(res.rows[0]);
     },
@@ -116,9 +121,10 @@ export function createProviderRepo(pool: {
         [workspaceId, id]
       );
       if (res.rowCount > 0) {
-        await insertOutbox(pool, 'provider.updated', {
+        await enqueuePublishJob(pool, {
           workspaceId,
-          providerId: id,
+          entityType: 'provider',
+          entityId: id,
         });
       }
       return res.rowCount > 0;

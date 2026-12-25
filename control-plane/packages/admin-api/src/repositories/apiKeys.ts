@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from 'crypto';
-import { insertOutbox } from './outbox';
+import { enqueuePublishJob } from './publishJobs';
 
 export interface ApiKeyRecord {
   id: string;
@@ -53,6 +53,11 @@ export function createApiKeyRepo(pool: {
           input.expires_at ?? null,
         ]
       );
+      await enqueuePublishJob(pool, {
+        workspaceId,
+        entityType: 'apikey',
+        entityId: res.rows[0].id,
+      });
       return { record: toRecord(res.rows[0]), plaintextKey: key };
     },
 
@@ -104,9 +109,10 @@ export function createApiKeyRepo(pool: {
         ]
       );
       if (res.rows[0]) {
-        await insertOutbox(pool, 'apikey.updated', {
+        await enqueuePublishJob(pool, {
           workspaceId,
-          apiKeyId: id,
+          entityType: 'apikey',
+          entityId: id,
         });
         return toRecord(res.rows[0]);
       }
@@ -121,7 +127,11 @@ export function createApiKeyRepo(pool: {
         [workspaceId, id, hashApiKey(key), key.slice(0, 8)]
       );
       if (!res.rows[0]) return null;
-      await insertOutbox(pool, 'apikey.updated', { workspaceId, apiKeyId: id });
+      await enqueuePublishJob(pool, {
+        workspaceId,
+        entityType: 'apikey',
+        entityId: id,
+      });
       return { record: toRecord(res.rows[0]), plaintextKey: key };
     },
 
@@ -131,9 +141,10 @@ export function createApiKeyRepo(pool: {
         [workspaceId, id]
       );
       if (res.rowCount > 0) {
-        await insertOutbox(pool, 'apikey.updated', {
+        await enqueuePublishJob(pool, {
           workspaceId,
-          apiKeyId: id,
+          entityType: 'apikey',
+          entityId: id,
         });
       }
       return res.rowCount > 0;
