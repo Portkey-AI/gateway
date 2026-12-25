@@ -367,7 +367,7 @@ export async function createCacheBackendsLocal(): Promise<void> {
 
   configCache = new CacheService({
     backend: 'memory',
-    defaultTtl: MS['30_DAYS'],
+    defaultTtl: undefined,
     cleanupInterval: MS['5_MINUTES'],
     maxSize: 100,
   });
