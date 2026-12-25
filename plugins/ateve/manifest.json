@@ -1,0 +1,37 @@
+{
+  "id": "ateve",
+  "description": "Adds bounded Ateve web search context to model requests.",
+  "credentials": {
+    "type": "object",
+    "properties": {
+      "apiKey": {
+        "type": "string",
+        "label": "API Key",
+        "description": "Your Ateve Search API key",
+        "encrypted": true
+      }
+    },
+    "required": ["apiKey"]
+  },
+  "functions": [
+    {
+      "name": "Online Search",
+      "id": "online",
+      "supportedHooks": ["beforeRequestHook"],
+      "type": "transformer",
+      "description": [
+        {
+          "type": "subHeading",
+          "text": "Retrieves bounded web search context before completion requests"
+        }
+      ],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "maxResults": { "type": "number", "default": 5 },
+          "timeout": { "type": "number", "default": 10000 }
+        }
+      }
+    }
+  ]
+}
