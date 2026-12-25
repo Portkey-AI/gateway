@@ -17,8 +17,14 @@ describe('migrations', () => {
           'configs',
           'config_versions',
           'api_keys',
+          'release_manifests',
+          'publish_jobs',
         ])
       );
+      const cols = await client.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'workspaces'"
+      );
+      expect(cols.rows.map((r) => r.column_name)).toContain('release');
     } finally {
       await client.end();
     }
