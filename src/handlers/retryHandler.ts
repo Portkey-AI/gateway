@@ -9,6 +9,19 @@ async function fetchWithTimeout(
 ) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const cleanup = () => {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  };
   const timeoutRequestOptions = {
     ...options,
     signal: controller.signal,
@@ -22,9 +35,13 @@ async function fetchWithTimeout(
     } else {
       response = await fetch(url, timeoutRequestOptions);
     }
-    clearTimeout(timeoutId);
+    cleanup();
   } catch (err: any) {
+    cleanup();
     if (err.name === 'AbortError') {
+      if (externalSignal?.aborted) {
+        throw err;
+      }
       response = new Response(
         JSON.stringify({
           error: {
@@ -164,6 +181,10 @@ export const retryRequest = async (
           }
           lastResponse = response;
         } catch (error: any) {
+          if (options.signal?.aborted) {
+            bail(error);
+            return;
+          }
           if (attempt >= retryCount + 1) {
             bail(error);
             return;

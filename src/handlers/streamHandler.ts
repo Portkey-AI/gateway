@@ -340,6 +340,7 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
+        await reader.cancel().catch(() => {});
         console.error('Error during stream processing:', proxyProvider, error);
       } finally {
         try {
@@ -374,6 +375,7 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
+        await reader.cancel().catch(() => {});
         console.error('Error during stream processing:', proxyProvider, error);
       } finally {
         try {
