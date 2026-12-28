@@ -8,7 +8,7 @@ import { ProviderConfigs } from '../types';
 import GreenPTAPIConfig from './api';
 
 const GreenPTConfig: ProviderConfigs = {
-  chatComplete: chatCompleteParams([], { model: 'glm-5.2' }),
+  chatComplete: chatCompleteParams([], { model: 'deepseek-v4.1-flash-1214' }),
   embed: embedParams([], { model: 'green-embedding' }),
   api: GreenPTAPIConfig,
   responseTransforms: responseTransformers(GREENPT, {
