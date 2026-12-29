@@ -1,0 +1,146 @@
+{
+  "id": "tinyfish",
+  "description": "TinyFish integration for enhancing AI responses with real-time web search results",
+  "credentials": {
+    "type": "object",
+    "properties": {
+      "apiKey": {
+        "type": "string",
+        "label": "API Key",
+        "description": "Your TinyFish API key from https://agent.tinyfish.ai/api-keys",
+        "encrypted": true
+      }
+    },
+    "required": ["apiKey"]
+  },
+  "functions": [
+    {
+      "name": "Online Search",
+      "id": "online",
+      "supportedHooks": ["beforeRequestHook"],
+      "type": "transformer",
+      "description": [
+        {
+          "type": "subHeading",
+          "text": "Enhances prompts with relevant web search results from TinyFish Search API before processing the request"
+        }
+      ],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "label": "Context Prefix",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "String to prepend to the search context"
+              }
+            ],
+            "default": "\n<web_search_context>"
+          },
+          "suffix": {
+            "type": "string",
+            "label": "Context Suffix",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "String to append to the search context"
+              }
+            ],
+            "default": "\n</web_search_context>"
+          },
+          "numResults": {
+            "type": "number",
+            "label": "Number of Results",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Maximum number of search results to include in the enhanced prompt"
+              }
+            ],
+            "default": 5
+          },
+          "location": {
+            "type": "string",
+            "label": "Location",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Two-letter country code for localized results (e.g., 'US')"
+              }
+            ]
+          },
+          "language": {
+            "type": "string",
+            "label": "Language",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Language code for search results (e.g., 'en')"
+              }
+            ]
+          },
+          "domainType": {
+            "type": "string",
+            "label": "Domain Type",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Result vertical: 'web', 'news', or 'research_paper'"
+              }
+            ]
+          },
+          "includeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "label": "Include Domains",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Limit search results to these domains (e.g., ['nytimes.com', 'bbc.com'])"
+              }
+            ]
+          },
+          "excludeDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "label": "Exclude Domains",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Remove these domains from search results (e.g., ['wikipedia.org', 'reddit.com'])"
+              }
+            ]
+          },
+          "recencyMinutes": {
+            "type": "number",
+            "label": "Recency (Minutes)",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Only return results newer than this many minutes"
+              }
+            ]
+          },
+          "timeout": {
+            "type": "number",
+            "label": "Timeout",
+            "description": [
+              {
+                "type": "subHeading",
+                "text": "Timeout for the TinyFish Search API call in milliseconds"
+              }
+            ],
+            "default": 10000
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}
