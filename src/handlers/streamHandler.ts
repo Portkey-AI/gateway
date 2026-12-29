@@ -340,6 +340,7 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
+        await reader.cancel().catch(() => {});
         console.error('Error during stream processing:', proxyProvider, error);
       } finally {
         try {
@@ -374,6 +375,7 @@ export function handleStreamingMode(
           await writer.write(encoder.encode(chunk));
         }
       } catch (error) {
+        await reader.cancel().catch(() => {});
         console.error('Error during stream processing:', proxyProvider, error);
       } finally {
         try {
@@ -425,45 +427,27 @@ export async function handleJSONToStreamResponse(
   const responseJSON: OpenAIChatCompleteResponse | OpenAICompleteResponse =
     await response.clone().json();
 
-  if (
-    Object.prototype.toString.call(responseTransformerFunction) ===
-    '[object GeneratorFunction]'
-  ) {
-    const generator = responseTransformerFunction(responseJSON, provider);
-    (async () => {
+  const streamChunks = responseTransformerFunction(responseJSON, provider);
+  (async () => {
+    try {
       if (shouldSendHookResultChunk(strictOpenAiCompliance, hooksResult)) {
         const hookResultChunk = constructHookResultChunk(hooksResult, fn);
         if (hookResultChunk) {
           await writer.write(encoder.encode(hookResultChunk));
         }
       }
-      while (true) {
-        const chunk = generator.next();
-        if (chunk.done) {
-          break;
-        }
-        await writer.write(encoder.encode(chunk.value));
-      }
-      writer.close();
-    })();
-  } else {
-    const streamChunkArray = responseTransformerFunction(
-      responseJSON,
-      provider
-    );
-    (async () => {
-      if (shouldSendHookResultChunk(strictOpenAiCompliance, hooksResult)) {
-        const hookResultChunk = constructHookResultChunk(hooksResult, fn);
-        if (hookResultChunk) {
-          await writer.write(encoder.encode(hookResultChunk));
-        }
-      }
-      for (const chunk of streamChunkArray) {
+      for (const chunk of streamChunks) {
         await writer.write(encoder.encode(chunk));
       }
-      writer.close();
-    })();
-  }
+      await writer.close();
+    } catch (error) {
+      // Client cancellation can already have errored the writable. For
+      // producer failures, abort it so the response reader sees the error.
+      await writer.abort(error).catch(() => {});
+    } finally {
+      writer.releaseLock();
+    }
+  })();
 
   return new Response(readable, {
     headers: new Headers({

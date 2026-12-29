@@ -181,6 +181,7 @@ export async function constructRequest(
   const fetchOptions: RequestInit = {
     method: requestContext.method,
     headers,
+    signal: requestContext.honoContext?.req?.raw?.signal,
     ...(requestContext.endpoint === 'uploadFile' && { duplex: 'half' }),
   };
 
