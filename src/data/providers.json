@@ -255,6 +255,13 @@
       "base_url": "https://api.segmind.com/v1"
     },
     {
+      "id": "sidehop",
+      "name": "Sidehop",
+      "object": "provider",
+      "description": "Sidehop serves open models through an OpenAI-compatible API, including DeepSeek, GLM, Kimi, Qwen and Gemma, with uncensored and abliterated versions. Most models have a zero data retention option, and some can run as Batch jobs at half price.",
+      "base_url": "https://api.sidehop.com/v1"
+    },
+    {
       "id": "siliconflow",
       "name": "SiliconFlow",
       "object": "provider",
