@@ -34,11 +34,10 @@ export const CohereChatCompleteConfig: ProviderConfig = {
     required: true,
     transform: (params: Params) => {
       return params.messages?.map((message) => {
-        const role = message.role === 'developer' ? 'system' : message.role;
-        return {
-          role,
-          content: message.content,
-        };
+        if (message.role === 'developer') {
+          return { ...message, role: 'system' };
+        }
+        return message;
       });
     },
   },
