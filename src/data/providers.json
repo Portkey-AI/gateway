@@ -87,6 +87,13 @@
       "base_url": "https://api.fireworks.ai/inference/v1"
     },
     {
+      "id": "giggy",
+      "name": "Giggy",
+      "object": "provider",
+      "description": "Giggy is a voice AI platform offering OpenAI-compatible text-to-speech across 233 languages (giggyspeech) and speech-to-text across 88 languages (giggy-stt).",
+      "base_url": "https://api.giggy.ai/v1"
+    },
+    {
       "id": "google",
       "name": "Google Gemini",
       "object": "provider",
