@@ -27,6 +27,22 @@
       "name": "Axon Code"
     },
     {
+      "id": "openai/gpt-4o-mini",
+      "object": "model",
+      "provider": {
+        "id": "infron"
+      },
+      "name": "OpenAI: GPT-4o mini"
+    },
+    {
+      "id": "qwen/qwen3.6-plus",
+      "object": "model",
+      "provider": {
+        "id": "infron"
+      },
+      "name": "Qwen: Qwen 3.6 Plus"
+    },
+    {
       "id": "meta-llama/llama-3.1-70b-instruct/fp-8",
       "object": "model",
       "provider": {

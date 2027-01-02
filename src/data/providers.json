@@ -122,6 +122,13 @@
       "base_url": ""
     },
     {
+      "id": "infron",
+      "name": "Infron",
+      "object": "provider",
+      "description": "Infron routes chat completions to inference endpoints using vendor-qualified model IDs and optional endpoint preferences.",
+      "base_url": "https://llm.onerouter.pro/v1"
+    },
+    {
       "id": "inference-net",
       "name": "Inference.net",
       "object": "provider",
