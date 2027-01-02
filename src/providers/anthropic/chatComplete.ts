@@ -265,6 +265,55 @@ const transformAndAppendFileContentItem = (
   }
 };
 
+/**
+ * Resolves JSON Schema `$ref` pointers (e.g. `#/$defs/Foo`) by inlining the
+ * referenced sub-schema. Anthropic's `input_schema` cannot resolve local
+ * `$ref`/`$defs` references, so OpenAI tool schemas that use them must be
+ * dereferenced before being sent. See Portkey-AI/gateway#1972.
+ */
+function resolveJsonRefs(
+  schema: any,
+  root: any,
+  visited = new Set<string>()
+): any {
+  if (Array.isArray(schema)) {
+    return schema.map((item) => resolveJsonRefs(item, root, visited));
+  }
+  if (schema && typeof schema === 'object') {
+    if (typeof schema.$ref === 'string' && schema.$ref.startsWith('#/')) {
+      // Guard against circular $ref chains.
+      if (visited.has(schema.$ref)) {
+        return schema;
+      }
+      const resolved = resolveJsonPointer(root, schema.$ref);
+      const { $ref, ...rest } = schema;
+      return resolveJsonRefs(
+        { ...(resolved ?? {}), ...rest },
+        root,
+        new Set([...visited, schema.$ref])
+      );
+    }
+    const out: Record<string, any> = {};
+    for (const [key, value] of Object.entries(schema)) {
+      out[key] = resolveJsonRefs(value, root, visited);
+    }
+    return out;
+  }
+  return schema;
+}
+
+function resolveJsonPointer(root: any, ref: string): any {
+  let cur: any = root;
+  for (const token of ref.slice(2).split('/')) {
+    const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (cur === null || cur === undefined || typeof cur !== 'object') {
+      return undefined;
+    }
+    cur = cur[key];
+  }
+  return cur;
+}
+
 export const AnthropicChatCompleteConfig: ProviderConfig = {
   model: {
     param: 'model',
@@ -376,12 +425,15 @@ export const AnthropicChatCompleteConfig: ProviderConfig = {
             tools.push({
               name: tool.function.name,
               description: tool.function?.description || '',
-              input_schema: {
-                type: tool.function.parameters?.type || 'object',
-                properties: tool.function.parameters?.properties || {},
-                required: tool.function.parameters?.required || [],
-                $defs: tool.function.parameters?.['$defs'] || {},
-              },
+              input_schema: resolveJsonRefs(
+                {
+                  type: tool.function.parameters?.type || 'object',
+                  properties: tool.function.parameters?.properties || {},
+                  required: tool.function.parameters?.required || [],
+                  $defs: tool.function.parameters?.['$defs'] || {},
+                },
+                tool.function.parameters ?? { type: 'object', $defs: {} }
+              ),
               ...(tool.cache_control && {
                 cache_control: { type: 'ephemeral' },
               }),
