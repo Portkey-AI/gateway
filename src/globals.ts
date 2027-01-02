@@ -67,6 +67,7 @@ export const JINA: string = 'jina';
 export const FIREWORKS_AI: string = 'fireworks-ai';
 export const WORKERS_AI: string = 'workers-ai';
 export const MOONSHOT: string = 'moonshot';
+export const INFRON: string = 'infron';
 export const OPENROUTER: string = 'openrouter';
 export const LINGYI: string = 'lingyi';
 export const ZHIPU: string = 'zhipu';
@@ -140,6 +141,7 @@ export const VALID_PROVIDERS = [
   FIREWORKS_AI,
   WORKERS_AI,
   MOONSHOT,
+  INFRON,
   OPENROUTER,
   LINGYI,
   ZHIPU,

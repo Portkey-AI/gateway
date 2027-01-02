@@ -25,6 +25,7 @@ import FireworksAIConfig from './fireworks-ai';
 import WorkersAiConfig from './workers-ai';
 import RekaAIConfig from './reka-ai';
 import MoonshotConfig from './moonshot';
+import InfronConfig from './infron';
 import OpenrouterConfig from './openrouter';
 import LingYiConfig from './lingyi';
 import ZhipuConfig from './zhipu';
@@ -102,6 +103,7 @@ const Providers: { [key: string]: ProviderConfigs } = {
   'workers-ai': WorkersAiConfig,
   'reka-ai': RekaAIConfig,
   moonshot: MoonshotConfig,
+  infron: InfronConfig,
   openrouter: OpenrouterConfig,
   lingyi: LingYiConfig,
   zhipu: ZhipuConfig,

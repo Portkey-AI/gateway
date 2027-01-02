@@ -37,6 +37,7 @@ View the [official docs](https://portkey.ai/docs)
 * [Groq](./providers/groq.ipynb)
 * [Mistral](./providers/mistral.ipynb)
 * [Deepinfra](./providers/deepinfra.ipynb)
+* [Infron](./providers/infron.ipynb)
 * [Segmind](./providers/segmind.ipynb)
 * [Nvidia](./providers/nvidia.ipynb)
 
